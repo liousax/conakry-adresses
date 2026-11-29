@@ -18,7 +18,13 @@
    - { surSignalement(type, position) } : bouton jaune pour signaler pendant la conduite ;
      { surAvis(id, toujoursLa) } : « Toujours là ? » à l'approche d'un signalement ;
    - { surPartage({ arrivee, duree, distance, destination }) } : « Partager l'arrivée » ;
-   - { theme: 'clair' | 'sombre' } (sinon d'après le téléphone). */
+   - { theme: 'clair' | 'sombre' } (sinon d'après le téléphone).
+   Comme sur l'écran d'une Tesla (options facultatives) :
+   - { ville: 'Conakry' } : sous le nom de la rue où l'on roule, la commune et la ville (« Kaloum, Conakry ») ;
+   - { lieux: [{ nom, lat, lng, cat }], categories: { cat: { couleur, ic } } } : les lieux (pharmacies, écoles…) en pastilles nettes ;
+   - { enregistres: [{ type: 'domicile' | 'travail' | 'favori', nom, lat, lng }] } : les lieux enregistrés, plus visibles que le reste.
+   L'écran montre aussi la manœuvre d'après avec sa distance, la liste de toutes les étapes (toucher le bandeau),
+   l'heure d'arrivée avec « Fin du trajet », et le trajet en couleur là où des conducteurs signalent un bouchon ou un accident. */
 (function (root, factory) {
   if (typeof module === 'object' && module.exports) module.exports = factory();
   else root.GuidageConakry = factory();
@@ -322,10 +328,12 @@ class Moteur {
       : { icone: 'arrivee', distance: reste, verbe: 'Destination', nom: this.dest.titre || '', sous: cote ? 'Porte à votre ' + cote : '' };
     const sv = prochaine && E[k + 1] && E[k + 1].debut - prochaine.debut <= 100 ? { icone: E[k + 1].manoeuvre, verbe: E[k + 1].verbe, nom: E[k + 1].nom }
       : prochaine && !this.etape && k === E.length - 1 && P.total - prochaine.debut <= 100 ? { icone: 'arrivee', verbe: 'Destination', nom: 'destination' } : null;
+    const ens = prochaine ? (E[k + 1] ? { icone: E[k + 1].manoeuvre, verbe: E[k + 1].verbe, nom: E[k + 1].nom, distance: E[k + 1].debut - prochaine.debut }
+      : !this.etape ? { icone: 'arrivee', verbe: 'Destination', nom: this.dest.titre || 'Destination', distance: Math.max(0, P.total - prochaine.debut) } : null) : null;
     const debutLigne = surRoute && pr ? pr.i : indice(P, s);
     const ligne = [[aff.lng, aff.lat]].concat(P.pts.slice(debutLigne).map(q => [q.lng, q.lat]));
     const etat = arrive ? 'arrive' : recalcul && !debut ? 'recalcul' : surRoute ? 'route' : 'hors-route';
-    return this.dernier = { etat, bandeau, suite: arrive ? null : sv, restant: { distance: reste, duree: P.total ? Math.round(P.it.duree * reste / P.total) : 0 },
+    return this.dernier = { etat, bandeau, suite: arrive ? null : sv, ensuite: arrive ? null : ens, restant: { distance: reste, duree: P.total ? Math.round(P.it.duree * reste / P.total) : 0 },
       position: aff, gps: { lat: pos.lat, lng: pos.lng, precision: acc }, cap: this.cap, ligne, annonces, cote, ecart: pr ? Math.round(pr.d) : null, imprecis: acc > 100,
       vitesse: v, rue: E[k - 1] && E[k - 1].nom ? E[k - 1].nom : null, alerte };
   }
@@ -362,6 +370,7 @@ const BT = {
   fermer: ic24('<path d="M6 6l12 12M18 6 6 18"/>'),
   signaler: '<svg viewBox="0 0 40 40" aria-hidden="true"><path d="M20 5 36 33H4z"/><path d="M20 15v11M14.5 20.5h11"/></svg>',
   alerte: ic24('<path d="M12 3 22 20H2z"/><path d="M12 10v4M12 17v.5"/>'),
+  liste: ic24('<path d="M9 6h11M9 12h11M9 18h11M4.5 6h.01M4.5 12h.01M4.5 18h.01"/>'),
   ok: ic24('<path d="m5 12 5 5L20 7"/>')
 };
 const icSig = t => '<svg viewBox="0 0 24 24" aria-hidden="true">' + (SIGNALEMENTS[t] ? SIGNALEMENTS[t].ic : '') + '</svg>';
@@ -451,15 +460,112 @@ const CSS = `.gc{--gc-ui:#fff;--gc-tx:#0a1220;--gc-mu:#526073;--gc-bt:rgba(10,22
 .gc [hidden]{display:none!important}
 .gc-moi{width:46px;height:46px}.gc-moi svg{width:46px;height:46px;display:block}
 .gc-pin{width:30px;height:42px;filter:drop-shadow(0 2px 3px rgba(0,0,0,.4))}
-@media (min-width:760px){.gc-haut{right:auto;width:min(540px,calc(100% - 20px))}.gc-bas{left:12px;right:auto;bottom:12px;width:min(540px,calc(100% - 24px));border-radius:22px;padding-bottom:12px}.gc-pied{bottom:calc(var(--gc-bas,90px) + 24px)}.gc-msg{bottom:calc(var(--gc-bas,90px) + 100px)}.gc-sig{align-items:center}.gc-sigc{border-radius:24px}}`;
+@media (min-width:760px){.gc-haut{right:auto;width:min(540px,calc(100% - 20px))}.gc-bas{left:12px;right:auto;bottom:12px;width:min(540px,calc(100% - 24px));border-radius:22px;padding-bottom:12px}.gc-pied{bottom:calc(var(--gc-bas,90px) + 24px)}.gc-msg{bottom:calc(var(--gc-bas,90px) + 100px)}.gc-sig{align-items:center}.gc-sigc{border-radius:24px}}
+/* ---- écran façon Tesla : cartes claires et nettes, texte foncé, la carte reste au premier plan ---- */
+.gc-band{position:relative;background:#ffffff;color:#111827;border:1px solid rgba(15,23,42,.08);box-shadow:0 12px 30px -14px rgba(15,23,42,.5);min-height:88px;cursor:pointer;padding-right:58px}
+.gc.sombre .gc-band{background:#111827;color:#f3f4f6;border-color:rgba(255,255,255,.08)}
+.gc-ic{background:none;box-shadow:none;width:60px;height:60px}
+.gc-ic svg{stroke:#111827;width:56px;height:56px;stroke-width:4.2}
+.gc.sombre .gc-ic svg{stroke:#f9fafb}
+.gc-v{color:#1a56db}.gc.sombre .gc-v{color:#7cc4ff}
+.gc.sans .gc-band{background:#fff7e6}.gc.arrive .gc-band{background:#e8f7ef}.gc.hors .gc-band{background:#f1f5f9}.gc.apercu .gc-band{background:#ffffff}
+.gc.sombre.sans .gc-band{background:#3b2a07}.gc.sombre.arrive .gc-band{background:#0b3d26}.gc.sombre.hors .gc-band{background:#1f2937}.gc.sombre.apercu .gc-band{background:#111827}
+.gc-lb{position:absolute;right:8px;top:50%;transform:translateY(-50%);width:44px;height:44px;border:0;border-radius:12px;background:rgba(15,23,42,.06);color:#374151;display:grid;place-items:center;cursor:pointer}
+.gc-lb svg{width:22px;height:22px;fill:none;stroke:currentColor;stroke-width:2.4;stroke-linecap:round;stroke-linejoin:round}
+.gc-lb[aria-expanded="true"]{background:#1a56db;color:#fff}
+.gc.sombre .gc-lb{background:rgba(255,255,255,.08);color:#e5e7eb}
+.gc-haut.avec-puis .gc-band{border-radius:22px 22px 0 0;box-shadow:none}
+.gc-puis{display:flex;margin:0;width:100%;max-width:none;border-radius:0 0 18px 18px;background:#ffffff;color:#374151;border:1px solid rgba(15,23,42,.08);border-top:1px solid #e5e7eb;box-shadow:0 12px 26px -14px rgba(15,23,42,.5);padding:10px 18px 11px 22px;font-weight:650;font-size:16px;gap:12px}
+.gc-puis svg{stroke:#4b5563;width:26px;height:26px}
+.gc-puis .gc-pn{flex:1;min-width:0;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.gc-puis em{font-style:normal;color:#4b5563;font-weight:650;font-variant-numeric:tabular-nums;flex:none}
+.gc-puis.proche{background:#1a56db;color:#fff;border-color:#1a56db}.gc-puis.proche svg{stroke:#fff}.gc-pl{font-weight:800}
+.gc.sombre .gc-puis{background:#111827;color:#d1d5db;border-color:rgba(255,255,255,.08);border-top-color:#253041}.gc.sombre .gc-puis svg{stroke:#d1d5db}.gc.sombre .gc-puis em{color:#d1d5db}
+.gc.sombre .gc-puis.proche{background:#1d4ed8;border-color:#1d4ed8;color:#fff}
+.gc-haut.avec-puis .gc-puis{border-radius:0}
+.gc-haut.avec-puis .gc-puis:last-of-type{border-radius:0 0 18px 18px}
+.gc-liste{background:#ffffff;border:1px solid rgba(15,23,42,.08);border-top:1px solid #e5e7eb;border-radius:0 0 18px 18px;box-shadow:0 12px 26px -14px rgba(15,23,42,.5);max-height:min(44vh,420px);overflow:auto;overscroll-behavior:contain}
+.gc-haut.avec-puis .gc-puis:not([hidden])+.gc-liste:not([hidden]){border-top:1px solid #e5e7eb}
+.gc-haut .gc-puis:not([hidden]):has(+ .gc-liste:not([hidden])){border-radius:0}
+.gc.sombre .gc-liste{background:#111827;border-color:rgba(255,255,255,.08);border-top-color:#253041}
+.gc-liste ul{list-style:none;margin:0;padding:2px 0}
+.gc-liste li{display:flex;align-items:center;gap:14px;padding:10px 18px 10px 22px;border-top:1px solid #eef0f3}
+.gc-liste li:first-child{border-top:0}
+.gc.sombre .gc-liste li{border-top-color:#1f2937}
+.gc-liste li svg{flex:none;width:28px;height:28px;fill:none;stroke:#4b5563;stroke-width:4.4;stroke-linecap:round;stroke-linejoin:round}
+.gc.sombre .gc-liste li svg{stroke:#cbd5e1}
+.gc-liste li span{flex:1;min-width:0}
+.gc-liste li b{display:block;font-size:16px;font-weight:650;line-height:1.2;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.gc-liste li small{display:block;font-size:12.5px;line-height:1.25;color:#6b7280;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.gc-liste li em{flex:none;font-style:normal;font-weight:650;color:#374151;font-variant-numeric:tabular-nums}
+.gc.sombre .gc-liste li em{color:#e5e7eb}.gc.sombre .gc-liste li small{color:#9ca3af}
+.gc-liste li.gc-lfin svg{stroke:#e5383b}
+.gc-rue{background:#ffffff;color:#111827;border:1px solid rgba(15,23,42,.1);padding:8px 16px 9px;text-align:center;line-height:1.2;box-shadow:0 10px 24px -12px rgba(15,23,42,.45)}
+.gc-rue b{display:block;font-size:16px;font-weight:700;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.gc-rue span{display:block;font-size:13px;font-weight:600;color:#6b7280;margin-top:2px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.gc.sombre .gc-rue{background:rgba(17,24,39,.96);color:#f3f4f6;border-color:rgba(255,255,255,.1)}.gc.sombre .gc-rue span{color:#9ca3af}
+/* carte d'arrivée : heure d'arrivée en grand, durée et distance, destination, progression (couleur du trafic), « Fin du trajet » */
+.gc-tri{display:flex;grid-template-columns:none;align-items:baseline;justify-content:space-between;gap:12px}
+.gc-tri .gc-hr{font-size:31px;justify-self:auto;color:var(--gc-tx)}
+.gc-dk{display:flex;gap:12px;align-items:baseline;min-width:0}
+.gc-dk b{font:650 19px/1.1 ${TITRE};font-stretch:87.5%;font-variant-numeric:tabular-nums;color:var(--gc-tx);white-space:nowrap}
+.gc-tri .gc-du{color:var(--gc-tx)}
+.gc-sous{text-align:left;margin-top:2px}
+.gc-eta small{text-align:left}
+.gc-prog{position:relative;left:auto;right:auto;top:auto;display:block;height:6px;border-radius:6px;margin:8px 0 3px;background:#1a73e8;overflow:hidden}
+.gc-prog i{position:absolute;left:0;top:0;bottom:0;display:block;width:0;background:rgba(148,163,184,.9);transition:width .9s linear}
+.gc.sombre .gc-prog i{background:rgba(71,85,105,.95)}
+.gc-b.gc-fin{width:auto;height:46px;min-height:46px;min-width:0;border-radius:14px;padding:0 15px;background:#fde8e8;color:#b91c1c;font-weight:700;font-size:15px;white-space:nowrap}
+.gc.sombre .gc-b.gc-fin{background:rgba(239,68,68,.18);color:#fca5a5}
+@media (min-width:760px){.gc-mid{justify-content:flex-end}.gc-droite{top:calc(env(safe-area-inset-top,0px) + 14px)}.gc-alerte{left:calc(min(540px,100% - 20px) + 22px);top:calc(env(safe-area-inset-top,0px) + 14px)}.gc-liste{max-height:calc(100dvh - var(--gc-bh,110px) - var(--gc-bas,130px) - 64px)}}`;
 const COUL = {
-  clair: { fond: '#e9eef2', rue: '#ffffff', rueB: '#c6cfda', maj: '#ffd76a', majB: '#d6a536', txt: '#283241', halo: '#f7fafc', impair: '#8a4b0f', route: '#0a6cff', routeB: '#0548b8', moi: '#0a6cff' },
-  sombre: { fond: '#070c13', rue: '#26334a', rueB: '#03060a', maj: '#3e4f6b', majB: '#0b111a', txt: '#d3dbe6', halo: '#070c13', impair: '#ffb86b', route: '#2ee6ff', routeB: '#05303d', moi: '#2ee6ff' }
+  clair: { fond: '#eceff3', rue: '#ffffff', rueB: '#cfd6df', maj: '#ffe08a', majB: '#e0b34a', txt: '#3c4043', halo: '#ffffff', impair: '#8a4b0f', route: '#1a73e8', routeB: '#1557b0', moi: '#1a73e8', lent: '#f29900', bouche: '#e8453c', coupe: '#8b1111' },
+  sombre: { fond: '#0b1018', rue: '#2a3547', rueB: '#05080d', maj: '#4a5a75', majB: '#0b111a', txt: '#d3dbe6', halo: '#0b1018', impair: '#ffb86b', route: '#4c9bff', routeB: '#0b3a7a', moi: '#4c9bff', lent: '#ffb02e', bouche: '#ff5a4f', coupe: '#c0392b' }
 };
 const glyphOk = c => { const n = c.codePointAt(0); return n < 1024 || (n >= 7680 && n < 7936) || (n >= 8192 && n < 8448); };
 const sur = t => [...String(t || '')].map(c => glyphOk(c) ? c : [...c.normalize('NFD')].filter(glyphOk).join('')).join('');
 const esc = s => String(s == null ? '' : s).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', '\'': '&#39;' }[c]));
 const MAJ = { trunk: 1, primary: 1, secondary: 1 };
+/* ---------- pastilles des lieux, dessinées à la résolution de l'écran (nettes sur téléphone comme sur grand écran) ---------- */
+const traceIc = (x, ic) => {
+  for (const m of String(ic || '').matchAll(/<(path|circle|rect|line|polyline|ellipse)\s([^>]*?)\/?>/g)) {
+    const a = {}; for (const n of m[2].matchAll(/([a-z-]+)="([^"]*)"/g)) a[n[1]] = n[2];
+    let p;
+    try {
+      if (m[1] === 'path') p = new Path2D(a.d);
+      else {
+        p = new Path2D();
+        if (m[1] === 'circle') p.arc(+a.cx, +a.cy, +a.r, 0, Math.PI * 2);
+        else if (m[1] === 'ellipse') p.ellipse(+a.cx, +a.cy, +a.rx, +a.ry, 0, 0, Math.PI * 2);
+        else if (m[1] === 'line') { p.moveTo(+a.x1, +a.y1); p.lineTo(+a.x2, +a.y2); }
+        else if (m[1] === 'polyline') { const v = String(a.points || '').trim().split(/[\s,]+/).map(Number); for (let i = 0; i + 1 < v.length; i += 2) { if (i) p.lineTo(v[i], v[i + 1]); else p.moveTo(v[i], v[i + 1]); } }
+        else if (p.roundRect) p.roundRect(+a.x, +a.y, +a.width, +a.height, +(a.rx || 0)); else p.rect(+a.x, +a.y, +a.width, +a.height);
+      }
+    } catch (e) { continue; }
+    x.stroke(p);
+  }
+};
+/* rond de couleur, liseré blanc, légère ombre, pictogramme blanc (icône 24 × 24) ; forme 'epingle' : avec une pointe (lieux enregistrés) */
+function pastille(map, id, couleur, ic, taille, forme) {
+  if (!map || typeof document === 'undefined' || map.hasImage(id)) return;
+  const pr = Math.max(2, Math.min(4, Math.ceil((typeof devicePixelRatio !== 'undefined' && devicePixelRatio) || 2)));
+  const epingle = forme === 'epingle', T = taille || 26, L = T + 6, Hh = epingle ? Math.round(T * 1.34) + 6 : L;
+  const cv = document.createElement('canvas'); cv.width = Math.ceil(L * pr); cv.height = Math.ceil(Hh * pr);
+  const x = cv.getContext('2d'); x.scale(pr, pr);
+  const cx = L / 2, cy = T / 2 + 3, r = T / 2 - 1, a = Math.asin(.6);
+  const contour = () => { x.beginPath(); if (epingle) { x.arc(cx, cy, r, Math.PI / 2 + a, Math.PI / 2 - a, false); x.lineTo(cx, cy + r * 1.66); x.closePath(); } else x.arc(cx, cy, r, 0, Math.PI * 2); };
+  x.save(); x.shadowColor = 'rgba(0,0,0,.32)'; x.shadowBlur = 3; x.shadowOffsetY = 1; contour(); x.fillStyle = couleur || '#64748b'; x.fill(); x.restore();
+  contour(); x.lineWidth = epingle ? 2.4 : 2; x.strokeStyle = '#ffffff'; x.stroke();
+  const k = r * 1.22 / 24; x.save(); x.translate(cx - 12 * k, cy - 12 * k); x.scale(k, k);
+  x.strokeStyle = '#ffffff'; x.lineWidth = 2.2; x.lineCap = 'round'; x.lineJoin = 'round'; traceIc(x, ic); x.restore();
+  map.addImage(id, x.getImageData(0, 0, cv.width, cv.height), { pixelRatio: pr });
+}
+const ENREG = {
+  domicile: { c: '#1a73e8', nom: 'Domicile', ic: '<path d="M4 11.5 12 4.5l8 7V20h-5.5v-5.5h-5V20H4z"/>' },
+  travail: { c: '#8d5524', nom: 'Travail', ic: '<rect x="3.5" y="8" width="17" height="11.5" rx="2"/><path d="M9 8V6.2A1.7 1.7 0 0 1 10.7 4.5h2.6A1.7 1.7 0 0 1 15 6.2V8M3.5 13.2h17"/>' },
+  favori: { c: '#f29900', nom: 'Favori', ic: '<path d="M12 4l2.4 5 5.4.7-4 3.8 1 5.4L12 16.3 7.2 18.9l1-5.4-4-3.8 5.4-.7z"/>' }
+};
+const eclaircir = h => { const n = parseInt(String(h || '#64748b').slice(1), 16), c = [n >> 16, n >> 8 & 255, n & 255].map(v => Math.round(v + (255 - v) * .45)); return '#' + c.map(v => v.toString(16).padStart(2, '0')).join(''); };
 const FC = f => ({ type: 'FeatureCollection', features: f || [] });
 const heureTexte = d => d.toLocaleTimeString('fr-FR', { hour: '2-digit', minute: '2-digit' });
 
@@ -503,20 +609,20 @@ function ouvrir(conteneur, ref, adresse, opts) {
   const peutSignaler = typeof opts.surSignalement === 'function';
   const DEMO_OK = opts.demonstration === true;          /* position simulée : seulement sur demande explicite */
   el.innerHTML = `<div class="gc-carte"></div>
-    <div class="gc-haut"><div class="gc-band" role="status" aria-live="polite"><div class="gc-ic"><svg viewBox="0 0 48 48" aria-hidden="true">${SVG.gps}</svg></div><div class="gc-tx"><div class="gc-d"></div><div class="gc-v">Recherche de votre position…</div><div class="gc-n"></div><div class="gc-s"></div></div></div><div class="gc-puis" hidden></div></div>
+    <div class="gc-haut"><div class="gc-band" role="status" aria-live="polite"><div class="gc-ic"><svg viewBox="0 0 48 48" aria-hidden="true">${SVG.gps}</svg></div><div class="gc-tx"><div class="gc-d"></div><div class="gc-v">Recherche de votre position…</div><div class="gc-n"></div><div class="gc-s"></div></div><button type="button" class="gc-lb" aria-expanded="false" aria-label="Toutes les étapes" title="Toutes les étapes">${BT.liste}</button></div><div class="gc-puis" hidden></div><div class="gc-liste" hidden></div></div>
     <div class="gc-alerte" hidden><span class="gc-sr"></span><div class="gc-at"><b></b><span></span></div><div class="gc-aa" hidden><button type="button" class="gc-b gc-oui">Toujours là</button><button type="button" class="gc-b gc-non">Plus là</button></div></div>
     <div class="gc-droite"><button type="button" class="gc-b gc-rond gc-boussole" aria-pressed="false" aria-label="Nord en haut" title="Nord en haut ou sens de la marche">${BT.boussole}</button>
       <button type="button" class="gc-b gc-rond gc-son" aria-pressed="true" aria-label="Voix"></button>
       <button type="button" class="gc-b gc-rond gc-ens" aria-label="Vue d'ensemble du trajet" title="Vue d'ensemble">${BT.ensemble}</button></div>
     <div class="gc-msg" hidden></div>
     <div class="gc-pied"><div class="gc-vit" hidden aria-label="Vitesse"><b>0</b><small>km/h</small></div>
-      <div class="gc-mid"><div class="gc-rue" hidden></div><button type="button" class="gc-b gc-centre" hidden>${BT.centre}Recentrer</button></div>
+      <div class="gc-mid"><div class="gc-rue" hidden><b></b><span></span></div><button type="button" class="gc-b gc-centre" hidden>${BT.centre}Recentrer</button></div>
       ${peutSignaler ? `<button type="button" class="gc-sigbt" aria-label="Signaler un événement">${BT.signaler}</button>` : ''}</div>
     <div class="gc-loin" hidden role="dialog" aria-label="Trop loin pour le guidage"><b></b><p></p>${DEMO_OK ? '<button type="button" class="gc-b gc-voir">Voir l\'aperçu du trajet</button>' : ''}</div>
-    <div class="gc-bas"><div class="gc-prog" hidden aria-hidden="true"><i></i></div><div class="gc-ctrl" hidden><button type="button" class="gc-b gc-prec" aria-label="Étape précédente">${BT.prec}</button><button type="button" class="gc-b gc-jouer" aria-pressed="false"></button><button type="button" class="gc-b gc-suiv" aria-label="Étape suivante">${BT.suiv}</button></div>
+    <div class="gc-bas"><div class="gc-ctrl" hidden><button type="button" class="gc-b gc-prec" aria-label="Étape précédente">${BT.prec}</button><button type="button" class="gc-b gc-jouer" aria-pressed="false"></button><button type="button" class="gc-b gc-suiv" aria-label="Étape suivante">${BT.suiv}</button></div>
       <div class="gc-details" hidden></div>
-      <button type="button" class="gc-etab" aria-expanded="false" aria-label="Détails du trajet"><span class="gc-eta"><span class="gc-tri"><b class="gc-du"></b><b class="gc-hr">—</b><b class="gc-km"></b></span><span class="gc-sous">${esc(M.dest.titre)}</span><small>Rues © OpenStreetMap · plan provisoire</small></span><svg class="gc-chev" viewBox="0 0 24 24" aria-hidden="true"><path d="M6 15l6-6 6 6"/></svg></button>
-      <button type="button" class="gc-b gc-fin" aria-label="Terminer le guidage" title="Terminer">${BT.fermer}</button></div>
+      <button type="button" class="gc-etab" aria-expanded="false" aria-label="Détails du trajet"><span class="gc-eta"><span class="gc-tri"><b class="gc-hr">—</b><span class="gc-dk"><b class="gc-du"></b><b class="gc-km"></b></span></span><span class="gc-sous">${esc(M.dest.titre)}</span><span class="gc-prog" hidden aria-hidden="true"><i></i></span><small>Rues © OpenStreetMap · plan provisoire</small></span><svg class="gc-chev" viewBox="0 0 24 24" aria-hidden="true"><path d="M6 15l6-6 6 6"/></svg></button>
+      <button type="button" class="gc-b gc-fin" aria-label="Terminer le guidage">Fin du trajet</button></div>
     ${peutSignaler ? `<div class="gc-sig" hidden role="dialog" aria-modal="true" aria-label="Signaler"><div class="gc-sigc"><div class="gc-sigt">Signaler<button type="button" class="gc-b gc-sigx" aria-label="Fermer">${BT.fermer}</button></div>
       <div class="gc-sigg">${Object.keys(SIGNALEMENTS).map(k => `<button type="button" class="gc-sigb" data-sig="${k}"><span class="gc-sr" style="background:${SIGNALEMENTS[k].c}">${icSig(k)}</span>${esc(SIGNALEMENTS[k].nom)}</button>`).join('')}</div></div></div>` : ''}`;
   box.appendChild(el);
@@ -545,7 +651,7 @@ function ouvrir(conteneur, ref, adresse, opts) {
   sonIc(); if (!parler) q('.gc-son').hidden = true;
   if (parlerDefaut && !opts.parler && parlerDefaut.debloquer) parlerDefaut.debloquer();      /* iPhone : la voix doit démarrer pendant le geste */
   /* les boutons posés sur la carte suivent la hauteur du bandeau et de la barre du bas */
-  const hauteurs = () => { el.style.setProperty('--gc-haut', q('.gc-haut').offsetHeight + 'px'); el.style.setProperty('--gc-bas', q('.gc-bas').offsetHeight + 'px'); };
+  const hauteurs = () => { el.style.setProperty('--gc-haut', q('.gc-haut').offsetHeight + 'px'); el.style.setProperty('--gc-bas', q('.gc-bas').offsetHeight + 'px'); el.style.setProperty('--gc-bh', q('.gc-band').offsetHeight + (q('.gc-puis').hidden ? 0 : q('.gc-puis').offsetHeight) + 'px'); };
   let ro = null; try { ro = new ResizeObserver(hauteurs); ro.observe(q('.gc-haut')); ro.observe(q('.gc-bas')); } catch (x) { } hauteurs();
 
   /* carte : seulement les rues du plan (rien à télécharger), avec le fond de carte si opts.fond */
@@ -554,7 +660,14 @@ function ouvrir(conteneur, ref, adresse, opts) {
   const W = [[12, 2, .7], [13, 2.8, 1.2], [14, 4, 2], [15, 6, 3.4], [16, 9.5, 6.5], [17, 15, 11], [18, 24, 18], [19, 38, 28]];
   const larg = add => [...z, ...W.flatMap(([zz, Mj, m]) => [zz, ['case', ['==', ['get', 'm'], 1], Mj + add, m + add]])];
   const voies = FC(ref.voies.map(v => ({ type: 'Feature', properties: { n: sur(v.nom), m: MAJ[v.highway] ? 1 : 0 }, geometry: { type: 'MultiLineString', coordinates: v.segs.map(g => g.map(p => [p.lon, p.lat])) } })));
-  const sources = { voies: { type: 'geojson', data: voies, tolerance: .3, buffer: 64 }, route: { type: 'geojson', data: FC() }, nums: { type: 'geojson', data: FC() } };
+  const cats = opts.categories && typeof opts.categories === 'object' ? opts.categories : {};
+  const lieuxF = (Array.isArray(opts.lieux) ? opts.lieux : []).filter(l => l && isFinite(l.lat) && isFinite(l.lng) && l.nom).slice(0, 20000).map(l => {
+    const c = (cats[l.cat] || {}).couleur || '#64748b';
+    return { type: 'Feature', properties: { n: sur(l.nom), img: 'gl-' + (cats[l.cat] ? l.cat : 'autre'), r: [1, 2, 3].includes(+l.r) ? +l.r : 3, c: sombre ? eclaircir(c) : c }, geometry: { type: 'Point', coordinates: [+l.lng, +l.lat] } };
+  });
+  const enregF = (Array.isArray(opts.enregistres) ? opts.enregistres : []).filter(l => l && ENREG[l.type] && isFinite(l.lat) && isFinite(l.lng)).slice(0, 80)
+    .map(l => ({ type: 'Feature', properties: { n: sur(l.nom || ENREG[l.type].nom), img: 'ge-' + l.type }, geometry: { type: 'Point', coordinates: [+l.lng, +l.lat] } }));
+  const sources = { voies: { type: 'geojson', data: voies, tolerance: .3, buffer: 64 }, route: { type: 'geojson', data: FC() }, nums: { type: 'geojson', data: FC() }, lieux: { type: 'geojson', data: FC(lieuxF) }, enreg: { type: 'geojson', data: FC(enregF) } };
   const layers = [{ id: 'fond', type: 'background', paint: { 'background-color': C.fond } }];
   if (opts.fond) { sources.esri = { type: 'raster', tiles: ['https://server.arcgisonline.com/ArcGIS/rest/services/Canvas/' + (sombre ? 'World_Dark_Gray_Base' : 'World_Light_Gray_Base') + '/MapServer/tile/{z}/{y}/{x}'], tileSize: 256, maxzoom: 16 }; layers.push({ id: 'esri', type: 'raster', source: 'esri', paint: { 'raster-opacity': .5 } }); }
   const rond = { 'line-cap': 'round', 'line-join': 'round' };
@@ -562,13 +675,27 @@ function ouvrir(conteneur, ref, adresse, opts) {
     { id: 'bord', type: 'line', source: 'voies', layout: rond, paint: { 'line-color': ['case', ['==', ['get', 'm'], 1], C.majB, C.rueB], 'line-width': larg(2.4) } },
     { id: 'voies', type: 'line', source: 'voies', layout: rond, paint: { 'line-color': ['case', ['==', ['get', 'm'], 1], C.maj, C.rue], 'line-width': larg(0) } },
     { id: 'route-b', type: 'line', source: 'route', layout: rond, paint: { 'line-color': C.routeB, 'line-width': [...z, 12, 7, 16, 16, 19, 34] } },
-    { id: 'route', type: 'line', source: 'route', layout: rond, paint: { 'line-color': C.route, 'line-width': [...z, 12, 4.5, 16, 11, 19, 25] } },
+    { id: 'route', type: 'line', source: 'route', layout: rond, paint: { 'line-color': ['match', ['get', 't'], 1, C.lent, 2, C.bouche, 3, C.coupe, C.route], 'line-width': [...z, 12, 4.5, 16, 11, 19, 25] } },
     { id: 'nums', type: 'symbol', source: 'nums', minzoom: 17.2, layout: { 'text-field': ['get', 't'], 'text-font': ['NotoSansMedium'], 'text-size': 11.5, 'text-padding': 1 }, paint: { 'text-color': ['case', ['==', ['get', 'i'], 1], C.impair, C.txt], 'text-halo-color': C.halo, 'text-halo-width': 1.6 } },
     { id: 'noms', type: 'symbol', source: 'voies', minzoom: 14.5, layout: { 'text-field': ['get', 'n'], 'text-font': ['NotoSansMedium'], 'text-size': ['interpolate', ['linear'], ['zoom'], 15, 11, 18, 15], 'symbol-placement': 'line', 'text-max-angle': 35, 'symbol-spacing': 260, 'text-padding': 2, 'text-rotation-alignment': 'map', 'text-pitch-alignment': 'viewport' }, paint: { 'text-color': C.txt, 'text-halo-color': C.halo, 'text-halo-width': 1.8 } });
+  /* lieux de la ville (pastilles nettes, par ordre d'importance comme sur la carte), puis les lieux enregistrés par-dessus */
+  const coucheLieux = (id, minz, rang) => ({ id, type: 'symbol', source: 'lieux', minzoom: minz, filter: ['==', ['get', 'r'], rang],
+    layout: { 'icon-image': ['get', 'img'], 'icon-size': ['interpolate', ['linear'], ['zoom'], 13, .74, 16, .9, 18, 1], 'icon-padding': 2, 'symbol-sort-key': ['get', 'r'],
+      'text-field': ['step', ['zoom'], '', 15.6, ['get', 'n']], 'text-font': ['NotoSansMedium'], 'text-size': 12.5, 'text-anchor': 'left', 'text-offset': [1.25, 0], 'text-optional': true, 'text-max-width': 9, 'text-padding': 2 },
+    paint: { 'text-color': ['get', 'c'], 'text-halo-color': C.halo, 'text-halo-width': 1.7 } });
+  layers.push(coucheLieux('lieux-1', 13.5, 1), coucheLieux('lieux-2', 15, 2), coucheLieux('lieux-3', 16.2, 3),
+    { id: 'enreg', type: 'symbol', source: 'enreg', minzoom: 10, layout: { 'icon-image': ['get', 'img'], 'icon-anchor': 'bottom', 'icon-allow-overlap': true, 'text-field': ['step', ['zoom'], '', 13.5, ['get', 'n']], 'text-font': ['NotoSansMedium'], 'text-size': 13, 'text-anchor': 'top', 'text-offset': [0, .25], 'text-optional': true },
+      paint: { 'text-color': C.txt, 'text-halo-color': C.halo, 'text-halo-width': 1.8 } });
   const d0 = M.dest;
   const map = new ML.Map({ container: q('.gc-carte'), style: { version: 8, glyphs, sources, layers }, center: [d0.lng, d0.lat], zoom: 15, attributionControl: false, maxPitch: 65, pitchWithRotate: true });
   const pinEl = document.createElement('div'); pinEl.innerHTML = '<svg class="gc-pin" viewBox="0 0 30 42" aria-hidden="true"><path d="M15 41C15 41 28 25 28 14.5A13 13 0 0 0 2 14.5C2 25 15 41 15 41z" fill="#e5383b" stroke="#fff" stroke-width="2"/><circle cx="15" cy="14.5" r="5" fill="#fff"/></svg>';
   new ML.Marker({ element: pinEl, anchor: 'bottom' }).setLngLat([(d0.porte || d0).lng, (d0.porte || d0).lat]).addTo(map);
+  /* pastilles dessinées à la demande, à la résolution de l'écran */
+  map.on('styleimagemissing', ev => {
+    const id = ev.id;
+    if (id.startsWith('gl-')) { const c = cats[id.slice(3)] || { couleur: '#64748b', ic: '<circle cx="12" cy="12" r="4"/>' }; pastille(map, id, c.couleur, c.ic, 26); }
+    else if (id.startsWith('ge-') && ENREG[id.slice(3)]) { const E = ENREG[id.slice(3)]; pastille(map, id, E.c, E.ic, 32, 'epingle'); }
+  });
   const moiEl = document.createElement('div'); moiEl.className = 'gc-moi';
   moiEl.innerHTML = '<svg viewBox="0 0 46 46" aria-hidden="true"><circle cx="23" cy="23" r="21" fill="' + C.moi + '" fill-opacity=".22"/><path d="M23 6 34.5 35 23 28.8 11.5 35z" fill="' + C.moi + '" stroke="#fff" stroke-width="2.6" stroke-linejoin="round"/></svg>';
   const moi = new ML.Marker({ element: moiEl, rotationAlignment: 'map', pitchAlignment: 'map' });
@@ -596,13 +723,42 @@ function ouvrir(conteneur, ref, adresse, opts) {
   quandPret(() => {
     if (pret) return;
     pret = true;
+    if (el.clientWidth >= 1000 && el.clientHeight >= 620 && !listeOuverte) basculerListe(true);
     /* démonstration lancée avant la fin du chargement : elle continue (montrerEtape l'arrêterait) */
-    if (vue === 'apercu') { if (lecture) { dessinerRoute(coords(PA)); if (enAttente) { const e = enAttente; enAttente = null; afficher(e); } } else montrerEtape(etape); return; }
-    if (M.P) dessinerRoute(coords(M.P));
+    if (vue === 'apercu') { if (lecture) { dessinerTrajet(PA, 0); if (enAttente) { const e = enAttente; enAttente = null; afficher(e); } } else montrerEtape(etape); return; }
+    if (M.P) dessinerTrajet(M.P, 0);
     if (loin) { map.jumpTo({ center: [d0.lng, d0.lat], zoom: 15.5, pitch: 0, bearing: 0 }); return; }
     if (enAttente) { const e = enAttente; enAttente = null; afficher(e); } else if (M.P) ensemble(coords(M.P), 0);
   });
   const dessinerRoute = c => { if (pret && map.getSource('route')) map.getSource('route').setData(FC(c && c.length > 1 ? [{ type: 'Feature', properties: {}, geometry: { type: 'LineString', coordinates: c } }] : [])); };
+  /* trafic d'après les signalements des conducteurs, comme les couleurs de la Tesla : orange = ralenti (travaux, route inondée, danger),
+     rouge = bouché (embouteillage : la file d'attente en amont ; accident), rouge foncé = route coupée */
+  const TRAFIC = { bouchon: { t: 2, avant: 350, apres: 60 }, accident: { t: 2, avant: 250, apres: 60 }, travaux: { t: 1, avant: 120, apres: 120 }, inondation: { t: 1, avant: 100, apres: 100 }, danger: { t: 1, avant: 60, apres: 60 }, coupee: { t: 3, avant: 60, apres: 60 } };
+  const trafic = P => { const l = []; for (const x of sigSur(P)) { const r = TRAFIC[x.g.type]; if (r) l.push([Math.max(0, x.s - r.avant), Math.min(P.total, x.s + r.apres), r.t]); } return l; };
+  const niveau = (I, m) => { let t = 0; for (const [a, b, tt] of I) if (m >= a && m <= b && tt > t) t = tt; return t; };
+  const morceau = (P, a, b) => { const A = pointLL(P, a), B = pointLL(P, b), c = [[A.lng, A.lat]]; for (let i = indice(P, a); i < P.pts.length && P.cum[i] < b; i++) c.push([P.pts[i].lng, P.pts[i].lat]); c.push([B.lng, B.lat]); return c; };
+  /* le trajet à partir de s0 (la position affichée en premier point), découpé selon le trafic */
+  const dessinerTrajet = (P, s0, debut) => {
+    if (!P) return dessinerRoute(null);
+    const I = trafic(P), coupes = new Set([s0, P.total]);
+    for (const [a, b] of I) { if (a > s0 && a < P.total) coupes.add(a); if (b > s0 && b < P.total) coupes.add(b); }
+    const pts = [...coupes].sort((x, y) => x - y), f = [];
+    for (let i = 0; i + 1 < pts.length; i++) {
+      const a = pts[i], b = pts[i + 1]; if (b - a < 0.5) continue;
+      const c = morceau(P, a, b); if (i === 0 && debut) c[0] = debut;
+      if (c.length > 1) f.push({ type: 'Feature', properties: { t: niveau(I, (a + b) / 2) }, geometry: { type: 'LineString', coordinates: c } });
+    }
+    if (pret && map.getSource('route')) map.getSource('route').setData(FC(f));
+    majProgTrafic(P, I);
+  };
+  /* barre de progression aux couleurs du trafic sur tout le trajet (la partie faite est grisée) */
+  const majProgTrafic = (P, I) => {
+    const pr = q('.gc-prog'); if (!P || !P.total) { pr.style.background = ''; return; }
+    if (!I.length) { pr.style.background = ''; return; }
+    const coul = [C.route, C.lent, C.bouche, C.coupe], N = 160, st = []; let prec = -1, debut = 0;
+    for (let i = 0; i <= N; i++) { const t = i < N ? niveau(I, (i + .5) / N * P.total) : -2; if (t !== prec) { if (prec >= 0) st.push(coul[prec] + ' ' + (debut / N * 100).toFixed(2) + '% ' + (i / N * 100).toFixed(2) + '%'); prec = t; debut = i; } }
+    pr.style.background = 'linear-gradient(90deg,' + st.join(',') + ')';
+  };
   const numeros = () => {
     if (!pret || !ref.numerosDans) return;
     const e = actif().dernier, cible = d0.porte || d0;
@@ -660,15 +816,56 @@ function ouvrir(conteneur, ref, adresse, opts) {
   }
   let tMsg = 0;
   const message = (m, ms) => { const x = q('.gc-msg'); clearTimeout(tMsg); x.textContent = m || ''; x.hidden = !m; if (m && ms) tMsg = setTimeout(() => { x.hidden = true; }, ms); };
-  function bandeau(b, suite) {
+  function bandeau(b, suite, ensuite) {
     const ic = q('.gc-ic svg');
     ic.innerHTML = SVG[b.icone] || SVG['tout-droit'];
     ic.style.transform = b.icone === 'direct' && b.capDirect != null && pret ? 'rotate(' + Math.round(b.capDirect - map.getBearing()) + 'deg)' : '';
     q('.gc-d').textContent = b.distance == null ? '' : distanceTexte(b.distance);
     q('.gc-v').textContent = b.verbe || ''; q('.gc-n').textContent = b.nom || ''; q('.gc-s').textContent = b.sous || '';
-    const puis = q('.gc-puis');
-    if (suite) { puis.hidden = false; puis.innerHTML = 'Puis <svg viewBox="0 0 48 48" aria-hidden="true">' + (SVG[suite.icone] || '') + '</svg><span>' + esc(suite.nom || suite.verbe || '') + '</span>'; } else puis.hidden = true;
+    const puis = q('.gc-puis'), liste = !q('.gc-liste').hidden;
+    if (suite) { puis.hidden = false; puis.className = 'gc-puis proche'; puis.innerHTML = '<span class="gc-pl">Puis</span><svg viewBox="0 0 48 48" aria-hidden="true">' + (SVG[suite.icone] || '') + '</svg><span class="gc-pn">' + esc(suite.nom || suite.verbe || '') + '</span>'; }
+    else if (ensuite && !liste) { puis.hidden = false; puis.className = 'gc-puis'; puis.innerHTML = '<svg viewBox="0 0 48 48" aria-hidden="true">' + (SVG[ensuite.icone] || SVG['tout-droit']) + '</svg><span class="gc-pn">' + esc(ensuite.nom || ensuite.verbe || '') + '</span>' + (ensuite.distance != null ? '<em>' + distanceTexte(ensuite.distance) + '</em>' : ''); }
+    else puis.hidden = true;
+    q('.gc-haut').classList.toggle('avec-puis', !puis.hidden || liste);
   }
+  /* toutes les étapes qui suivent (comme la liste de la Tesla) : la longueur de chaque étape, puis la destination */
+  let listeOuverte = false;
+  function remplirListe() {
+    const L = q('.gc-liste'); if (L.hidden) return;
+    const A = actif(), apercuFixe = vue === 'apercu' && !lecture, P = apercuFixe ? PA : A.P;
+    if (!P) { L.innerHTML = ''; return; }
+    const s = apercuFixe ? (PA && etape > 0 && etape < PA.etapes.length ? PA.etapes[etape].debut : 0) : A.s || 0, E = P.etapes, l = [];
+    const proche = A.dernier && A.dernier.suite && !apercuFixe;
+    let premiere = true;
+    for (let i = 0; i < E.length; i++) {
+      const x = E[i]; if (x.debut <= s + 3) continue;
+      if (premiere) { premiere = false; continue; }                          /* déjà dans le bandeau */
+      if (proche && l.length === 0 && E[i - 1] && x.debut - E[i - 1].debut <= 100) continue;   /* déjà dans « Puis » */
+      const fin = i + 1 < E.length ? E[i + 1].debut : P.total;
+      l.push('<li><svg viewBox="0 0 48 48" aria-hidden="true">' + (SVG[x.manoeuvre] || SVG['tout-droit']) + '</svg><span><b>' + esc(x.nom || x.verbe) + '</b>' + (x.nom ? '<small>' + esc(x.verbe) + '</small>' : '') + '</span><em>' + distanceTexte(Math.max(0, fin - x.debut)) + '</em></li>');
+    }
+    l.push('<li class="gc-lfin"><svg viewBox="0 0 48 48" aria-hidden="true">' + SVG.arrivee + '</svg><span><b>' + esc(d0.titre || 'Destination') + '</b>' + (d0.sousTitre ? '<small>' + esc(d0.sousTitre) + '</small>' : '') + '</span></li>');
+    L.innerHTML = '<ul>' + l.join('') + '</ul>';
+  }
+  const basculerListe = o => {
+    listeOuverte = o == null ? !listeOuverte : o;
+    q('.gc-liste').hidden = !listeOuverte; q('.gc-lb').setAttribute('aria-expanded', listeOuverte ? 'true' : 'false'); el.classList.toggle('liste', listeOuverte);
+    remplirListe(); const e = actif().dernier; if (e && vue === 'direct') bandeau(e.bandeau, e.suite, e.ensuite); else q('.gc-haut').classList.toggle('avec-puis', listeOuverte || !q('.gc-puis').hidden);
+    hauteurs();
+  };
+  q('.gc-lb').onclick = ev => { ev.stopPropagation(); basculerListe(); };
+  q('.gc-band').onclick = () => basculerListe();
+  /* rue où l'on roule, avec la commune et la ville (« Kaloum, Conakry »), comme en bas de l'écran de la Tesla */
+  let ici = { t: 0, p: null, txt: '' };
+  const lieuDe = p => {
+    if (!p || !isFinite(p.lat) || !ref.adresse) return '';
+    const n = Date.now();
+    if (ici.p && n - ici.t < 4000 && km(ici.p, p) < 0.08) return ici.txt;
+    let txt = '';
+    try { const a = ref.adresse(p.lat, p.lng); if (a) { const c = a.commune && a.commune.nom, v = a.ville || opts.ville || (ref.ville && ref.ville.nom) || ''; txt = c && v && c !== v ? c + ', ' + v : (c || v || ''); } } catch (x) { }
+    ici = { t: n, p: { lat: p.lat, lng: p.lng }, txt }; return txt;
+  };
+  const rue = (nom, p) => { const r = q('.gc-rue'), t = nom ? lieuDe(p) : ''; r.querySelector('b').textContent = nom || ''; r.querySelector('span').textContent = t; r.querySelector('span').hidden = !t; majPied(); };
   /* signalement devant soi : carte sous le bandeau, avec « Toujours là ? » si l'appli le demande */
   const avisDonnes = new Set();
   let alerteVue = null;
@@ -728,7 +925,7 @@ function ouvrir(conteneur, ref, adresse, opts) {
     if (!e) return;
     if (!pret) { enAttente = e; return; }
     el.classList.toggle('sans', e.etat === 'sans-chemin'); el.classList.toggle('arrive', e.etat === 'arrive'); el.classList.toggle('hors', e.etat === 'hors-route');
-    bandeau(e.bandeau, e.suite);
+    bandeau(e.bandeau, e.suite, e.ensuite);
     const r = total(e.restant);
     if (e.etat === 'arrive') eta('', 'Arrivée', '', M.dest.titre + (M.dest.sousTitre ? ' · ' + M.dest.sousTitre : ''));
     else if (r.duree == null) eta('', distanceTexte(r.distance), '', 'à vol d\'oiseau, aucun chemin sur le plan');
@@ -736,10 +933,11 @@ function ouvrir(conteneur, ref, adresse, opts) {
     progression(e);
     const vt = q('.gc-vit'), v = e.vitesse;
     if (v != null && isFinite(v) && actif().mode !== 'pied' && e.etat !== 'arrive') { const kmh = Math.round(Math.max(0, v) * 3.6); vt.hidden = false; q('.gc-vit b').textContent = kmh; vt.style.setProperty('--p', Math.min(kmh / 130, 1).toFixed(3)); } else vt.hidden = true;
-    q('.gc-rue').textContent = e.etat === 'arrive' ? '' : e.rue || ''; majPied();
+    rue(e.etat === 'arrive' ? '' : e.rue || '', e.position);
     montrerAlerte(e.alerte);
     if (detailsOuvert) remplirDetails();
-    dessinerRoute(e.etat === 'arrive' ? [] : e.ligne);
+    if (listeOuverte) remplirListe();
+    { const A = actif(); if (e.etat === 'arrive') dessinerRoute([]); else if (A.P && (e.etat === 'route' || e.etat === 'recalcul')) dessinerTrajet(A.P, A.s || 0, [e.position.lng, e.position.lat]); else dessinerRoute(e.ligne); }
     bouger(e.position, 900);
     if (e.cap != null) moi.setRotation(e.cap);
     if (suivre || Date.now() - tSuivi > 15000) { if (!suivre) { suivre = true; q('.gc-centre').hidden = true; majPied(); } camera(e, 900); }
@@ -767,7 +965,7 @@ function ouvrir(conteneur, ref, adresse, opts) {
     el.classList.remove('sans', 'hors', 'arrive');
     bandeau({ icone: 'arrivee', distance: null, verbe: 'Destination', nom: d0.titre, sous: d0.sousTitre }, null);
     eta('', '—', '', d0.titre); q('.gc-prog').hidden = true;
-    q('.gc-vit').hidden = true; q('.gc-rue').textContent = ''; majPied(); montrerAlerte(null);
+    q('.gc-vit').hidden = true; rue(''); montrerAlerte(null);
     moi.remove(); affiche = null;
     if (pret) map.jumpTo({ center: [d0.lng, d0.lat], zoom: 15.5, pitch: 0, bearing: 0 });
   }
@@ -836,12 +1034,13 @@ function ouvrir(conteneur, ref, adresse, opts) {
     }
     bandeau(b, null);
     eta(dureeTexte(PA.it.duree), '', distanceTexte(PA.total), 'par la route · ' + (MODE_TXT[M.mode] || ''));
-    q('.gc-vit').hidden = true; q('.gc-rue').textContent = etape >= 0 && etape < n ? PA.etapes[etape].nom || '' : ''; majPied();
+    q('.gc-vit').hidden = true; rue(etape >= 0 && etape < n ? PA.etapes[etape].nom || '' : '', etape >= 0 && etape < n ? PA.etapes[etape].position : null);
+    if (listeOuverte) remplirListe();
     const devant = etape >= 0 && etape < n ? sigSur(PA).find(x => x.s > (etape > 0 ? PA.etapes[etape].debut : 0) - 8) : null;
     montrerAlerte(devant ? { id: devant.g.id, type: devant.g.type, nom: SIGNALEMENTS[devant.g.type].nom, distance: Math.round(Math.max(0, devant.s - PA.etapes[etape].debut)) } : null);
     majCtrl(); if (detailsOuvert) remplirDetails();
     if (!pret) return;                                   /* la carte se placera à son chargement */
-    dessinerRoute(coords(PA));
+    dessinerTrajet(PA, 0);
     bouger(pt, 500); if (pt.cap != null) moi.setRotation(pt.cap);
     suivre = true; q('.gc-centre').hidden = true; majPied();
     if (etape === -1) ensemble(coords(PA), 700);
@@ -908,5 +1107,5 @@ function ouvrir(conteneur, ref, adresse, opts) {
   return api;
 }
 
-return { ouvrir, Moteur, preparer, destination, distanceTexte, distanceVoix, dureeTexte, versCap, pointLL, km, horsPlan, departDemo, debloquerVoix, SIGNALEMENTS };
+return { ouvrir, Moteur, preparer, destination, distanceTexte, distanceVoix, dureeTexte, versCap, pointLL, km, horsPlan, departDemo, debloquerVoix, SIGNALEMENTS, pastille, ENREG };
 }));

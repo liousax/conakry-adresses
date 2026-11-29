@@ -2,7 +2,7 @@
 <html lang="fr">
 <head>
 <meta charset="utf-8">
-<meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' 'sha256-NFKYXczPNvutUIV6wnnQyfD9SWZj7FU3vL9uxPOGpcQ=' 'sha256-8N81oNkbegZ4+205QYDfaeSQSQ8+MXZjwJbE92v3I0I='; style-src 'self' 'unsafe-inline' https://fonts.googleapis.com; font-src 'self' https://fonts.gstatic.com; img-src 'self' data: blob: https://server.arcgisonline.com https://*.supabase.co; connect-src 'self' https://server.arcgisonline.com https://*.supabase.co; worker-src 'self' blob:; child-src blob:; object-src 'none'; base-uri 'none'; form-action 'none'">
+<meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' 'sha256-NFKYXczPNvutUIV6wnnQyfD9SWZj7FU3vL9uxPOGpcQ=' 'sha256-AW/I4YKs9eYu9ua9nX3qc2BNNbZqN9NFREi2JRzl0iA='; style-src 'self' 'unsafe-inline' https://fonts.googleapis.com; font-src 'self' https://fonts.gstatic.com; img-src 'self' data: blob: https://server.arcgisonline.com https://*.supabase.co; connect-src 'self' https://server.arcgisonline.com https://*.supabase.co; worker-src 'self' blob:; child-src blob:; object-src 'none'; base-uri 'none'; form-action 'none'">
 <meta name="referrer" content="strict-origin-when-cross-origin">
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
 <meta name="theme-color" content="#12a05c">
@@ -662,14 +662,14 @@ document.addEventListener('click',e=>{const a=e.target.closest&&e.target.closest
 let VLIST=null;
 
 /* ---------- réglages (gardés sur l'appareil) ---------- */
-const REG=Object.assign({theme:'auto',sat:false,grille:false,circ:false,lim:true,tram:false,couleur:'plan',annonces:true,mode:'voiture',eviter:true,bis:true,alertes:true,auto:true},lire('itina-geo-reglages',{}));
+const REG=Object.assign({theme:'jour',sat:false,grille:false,circ:false,lim:true,tram:false,couleur:'plan',annonces:true,mode:'voiture',eviter:true,bis:true,alertes:true,auto:true},lire('itina-geo-reglages',{}));
 (()=>{const r=lire('conakry-rendu',null);if(r&&!localStorage.getItem('itina-geo-reglages')){if(r.mode==='suivi')REG.couleur='suivi';for(const k of['grille','circ','lim','tram'])if(typeof r[k]==='boolean')REG[k]=r[k]}})();
 if(!['voiture','moto','pied'].includes(REG.mode))REG.mode='voiture';
 const garderReg=()=>ecrire('itina-geo-reglages',REG);
 /* lieux : domicile, travail, enregistrés, récents (sur l'appareil seulement) */
 const LIEUX=Object.assign({domicile:null,travail:null,favoris:[],recents:[]},lire('itina-geo-lieux',{}));
 for(const k of['favoris','recents'])if(!Array.isArray(LIEUX[k]))LIEUX[k]=[];
-const garderLieux=()=>{ecrire('itina-geo-lieux',LIEUX);synchroPlus()};
+const garderLieux=()=>{ecrire('itina-geo-lieux',LIEUX);synchroPlus();try{dessinerMesLieux()}catch(e){}};
 const lieuDe=a=>({t:a.ligne1,s:a.ligne2,id:a.id||null,v:VILLE,lat:+a.position.lat.toFixed(6),lng:+a.position.lng.toFixed(6)});
 const memeLieu=(x,y)=>x&&y&&(x.id&&y.id?x.id===y.id:Math.abs(x.lat-y.lat)<2e-5&&Math.abs(x.lng-y.lng)<2e-5);
 /* ville d'un lieu gardé : notée depuis le 15 novembre 2026 ; pour les plus anciens, d'après l'identifiant (GN-85… : Labé) ou la position */
@@ -700,6 +700,7 @@ const ajouterRecent=a=>{if(!a||!a.position)return;const o=lieuDe(a);LIEUX.recent
 const estFavori=a=>a&&LIEUX.favoris.some(x=>memeLieu(x,lieuDe(a)));
 
 /* ---------- thème : jour, nuit, ou automatique (nuit de 19 h à 7 h, ou si le téléphone est en mode sombre) ---------- */
+try{if(!localStorage.getItem('itina-geo-jour')){localStorage.setItem('itina-geo-jour','1');if(REG.theme==='auto'&&localStorage.getItem('itina-geo-reglages')){REG.theme='jour';localStorage.setItem('itina-geo-reglages',JSON.stringify(REG))}}}catch(e){}   /* une fois : l'ancien « auto » passe au jour */
 const themeEffectif=()=>{if(REG.theme==='jour')return'light';if(REG.theme==='nuit')return'dark';const h=new Date().getHours();return matchMedia('(prefers-color-scheme: dark)').matches||h>=19||h<7?'dark':'light'};
 const poserTheme=()=>{const t=themeEffectif();document.documentElement.dataset.theme=t;const m=document.querySelector('meta[name="theme-color"]');if(m)m.content=t==='dark'?'#1b222c':'#12a05c';return t};
 poserTheme();
@@ -720,7 +721,7 @@ const tuilesPlan=()=>[ESRI+'Canvas/'+(themeEffectif()==='dark'?'World_Dark_Gray_
 const GLYPHES=window.ITINA_GLYPHES||new URL('glyphs/{fontstack}/{range}.pbf',location.href).href.replace('%7Bfontstack%7D','{fontstack}').replace('%7Brange%7D','{range}');
 const CLE_VUE='conakry-carte-vue'+(VILLE==='conakry'?'':'-'+VILLE);
 let vue=null;try{const v=JSON.parse(localStorage.getItem(CLE_VUE)||'null'),n=x=>typeof x==='number'&&isFinite(x);
-  if(v&&n(v.lat)&&n(v.lng)&&n(v.z)&&Math.abs(v.lat)<85&&Math.abs(v.lng)<=180&&v.z>=0&&v.z<=22)vue={lat:v.lat,lng:v.lng,z:v.z,b:n(v.b)?v.b:0,p:n(v.p)?Math.min(Math.max(v.p,0),60):0};else localStorage.removeItem(CLE_VUE)}catch(e){}
+  if(v&&n(v.lat)&&n(v.lng)&&n(v.z)&&Math.abs(v.lat)<85&&Math.abs(v.lng)<=180&&v.z>=14&&v.z<=22)vue={lat:v.lat,lng:v.lng,z:v.z,b:n(v.b)?v.b:0,p:n(v.p)?Math.min(Math.max(v.p,0),60):0};else localStorage.removeItem(CLE_VUE)}catch(e){}
 const map=(()=>{try{return new maplibregl.Map({container:'map',attributionControl:false,maxPitch:60,
   style:{version:8,glyphs:GLYPHES,
     sources:SANS_FOND?{}:{plan:{type:'raster',tiles:tuilesPlan(),tileSize:256,maxzoom:16,attribution:'Fond © Esri'},
@@ -779,6 +780,7 @@ function addLayers(){
   map.addLayer({id:'quartiers',type:'symbol',source:'quartiers',minzoom:13,maxzoom:17.5,layout:{'text-field':['get','n'],'text-font':['NotoSansMedium'],'text-size':['interpolate',['linear'],['zoom'],13,10.5,16,13],'text-transform':'uppercase','text-letter-spacing':.18,'text-max-width':9,'text-padding':6},paint:{'text-halo-width':1.8,'text-opacity':.9}});
   map.addLayer({id:'communes',type:'symbol',source:'communes',maxzoom:13.2,layout:{'text-field':['get','n'],'text-font':['NotoSansMedium'],'text-size':['interpolate',['linear'],['zoom'],9,11,12,15],'text-transform':'uppercase','text-letter-spacing':.22},paint:{'text-halo-width':2}});
   couchesEtab();
+  couchesMesLieux();
   peindre();
 }
 /* ---------- fond de secours, dessiné avec nos propres données ----------
@@ -910,7 +912,7 @@ function guiderLieu(it,lat,lng,lc){
     ()=>{effacerRoute();ficheLocalite(lat,lng,lc)});return}
   const box=document.createElement('div');document.body.appendChild(box);suspendreSuivi();
   try{
-    guide=GuidageConakry.ouvrir(box,TRAJET_LIEU.N,{lat,lng,titre:lc.nom,sousTitre:sousTitre(lc)},Object.assign({mode:REG.mode,itineraire:it,vue:'direct',demonstration:false,fond:!SANS_FOND,glyphs:GLYPHES,
+    guide=GuidageConakry.ouvrir(box,TRAJET_LIEU.N,{lat,lng,titre:lc.nom,sousTitre:sousTitre(lc)},Object.assign({...carteGuidage(),mode:REG.mode,itineraire:it,vue:'direct',demonstration:false,fond:!SANS_FOND,glyphs:GLYPHES,
       theme:themeEffectif()==='dark'?'sombre':'clair',signalements:REG.alertes?actifs():[],annoncesSignalements:REG.annonces,surSignalement:(type,p)=>ajouterSignal(type,p,true),
       surFin:raison=>{guide=null;box.remove();reprendreSuivi();dessinerSignaux();effacerRoute();ficheLocalite(lat,lng,lc)}},OPTS_PAYS));
   }catch(e){guide=null;box.remove();reprendreSuivi();toast('Le guidage ne peut pas démarrer : '+e.message)}
@@ -1119,12 +1121,12 @@ function accueil(){
   montrer(`<div class="salut">${salut}</div><div class="info" style="margin-top:2px">Où allez-vous${VI?' à '+esc(VI.nom):''} ?</div>
     <div class="raccourcis">${raccourci('domicile',LIEUX.domicile)}${raccourci('travail',LIEUX.travail)}</div>
     ${rec.length?`<h3>Récemment</h3><ul class="liste">${rec.map((o,i)=>`<li><button type="button" class="ligne" data-recent="${i}"><span class="emoji e-histo">${I.histo}</span><span class="tx"><b>${esc(o.t)}</b><small>${esc(o.s)}${esc(nomVilleDe(o))}</small></span>${kmDe(o)}</button></li>`).join('')}</ul>`:''}
-    ${DEMO?'<p class="info prov">Version d\'essai : ici, le navigateur ne donne pas la position, donc pas de guidage. Sur le téléphone, Itina Geo vous guide avec le GPS, comme Waze. Les lieux marqués « exemple » sont fictifs : ajoutez le vôtre avec « Ajouter un lieu ».</p>':''}
+    ${DEMO?(demoTrajet()?`<div class="actions" style="margin-top:12px"><button class="bt vert" type="button" id="demoGuidage">${I.aller}Voir le guidage</button></div>`:'')+'<p class="info prov">Version d\'essai : '+(demoTrajet()?'« Voir le guidage » joue un trajet avec une position simulée.':'pour voir le guidage, cherchez une adresse, touchez « Y aller », choisissez un départ sur la carte, puis « Voir le guidage ».')+' Sur le téléphone, Itina Geo vous guide avec le GPS, comme Waze. Les lieux marqués « exemple » sont fictifs : ajoutez le vôtre avec « Ajouter un lieu ».</p>':''}
     <div class="actions"><button type="button" class="bt" id="ouSuisJe">${I.gps}Où suis-je ?</button>${GL?`<button type="button" class="bt" id="aAjout">${I.ajout}Ajouter un lieu</button>`:`<button type="button" class="bt" id="aSignaler">${I.alerte}Signaler</button>`}</div>
     <div class="pied"><span>${ref&&ref.info.avertissement?'Plan provisoire, non officiel':''}${nb?' · '+nb:''}</span><a href="#" id="aPropos">En savoir plus</a></div>`,'accueil');
   fc.querySelectorAll('[data-racc]').forEach(b=>b.onclick=()=>allerLieu(b.dataset.racc));
   fc.querySelectorAll('[data-recent]').forEach(b=>b.onclick=()=>ouvrirGarde(rec[+b.dataset.recent]));
-  $('ouSuisJe').onclick=ouSuisJe;if($('aSignaler'))$('aSignaler').onclick=ouvrirSignal;if($('aAjout'))$('aAjout').onclick=()=>ajouterLieu();
+  $('ouSuisJe').onclick=ouSuisJe;if($('demoGuidage'))$('demoGuidage').onclick=demoGuidage;if($('aSignaler'))$('aSignaler').onclick=ouvrirSignal;if($('aAjout'))$('aAjout').onclick=()=>ajouterLieu();
   $('aPropos').onclick=e=>{e.preventDefault();ouvrirParam('apropos')};
 }
 const kmDe=o=>mePos&&Date.now()-mePosT<600000?`<span class="km">${fmtD(distLL([mePos.lat,mePos.lng],[o.lat,o.lng]))}</span>`:'';
@@ -1322,7 +1324,7 @@ function guiderDepart(D,d0,apres,ensuite,arret){
     if(guide&&guide.arreter)try{guide.arreter('route')}catch(e){}
     guide=null;toast('Vous quittez '+D.nom+' : guidage sur la route.');ensuite()};
   try{
-    guide=GuidageConakry.ouvrir(box,D.L,{lat:D.sortie[0],lng:D.sortie[1],titre:d0.titre,sousTitre:d0.sousTitre},{mode:D.mode,itineraire:D.dep,vue:'direct',demonstration:false,
+    guide=GuidageConakry.ouvrir(box,D.L,{lat:D.sortie[0],lng:D.sortie[1],titre:d0.titre,sousTitre:d0.sousTitre},{...carteGuidage(),mode:D.mode,itineraire:D.dep,vue:'direct',demonstration:false,
       fond:!SANS_FOND,glyphs:GLYPHES,theme:themeEffectif()==='dark'?'sombre':'clair',signalements:REG.alertes?actifs():[],annoncesSignalements:REG.annonces,
       surSignalement:(type,p)=>ajouterSignal(type,p,true),etape:true,apres,
       surEtat:(e,p)=>{if(!passe&&p&&isFinite(p.lat)&&(!D.L.quartierDe(p.lat,p.lng)||(e&&(e.etat==='arrive'||(e.etat==='route'&&e.restant&&e.restant.distance<150)))))setTimeout(()=>passer(p),0)},
@@ -1340,7 +1342,7 @@ function guiderPays(){
   arreterAuto();effacerBulles();
   const fin=P.nat.ligne[P.nat.ligne.length-1],box=document.createElement('div');document.body.appendChild(box);suspendreSuivi();BASCULE=false;
   try{
-    guide=GuidageConakry.ouvrir(box,P.N,{lat:fin[0],lng:fin[1],titre:RT.a.ligne1,sousTitre:VI.nom},Object.assign({mode:RT.mode,itineraire:P.nat,vue:'direct',demonstration:false,fond:!SANS_FOND,glyphs:GLYPHES,
+    guide=GuidageConakry.ouvrir(box,P.N,{lat:fin[0],lng:fin[1],titre:RT.a.ligne1,sousTitre:VI.nom},Object.assign({...carteGuidage(),mode:RT.mode,itineraire:P.nat,vue:'direct',demonstration:false,fond:!SANS_FOND,glyphs:GLYPHES,
       theme:themeEffectif()==='dark'?'sombre':'clair',signalements:REG.alertes?actifs():[],annoncesSignalements:REG.annonces,
       surSignalement:(type,p)=>ajouterSignal(type,p,true),apres:V,
       surEtat:(e,p)=>{if(!BASCULE&&p&&isFinite(p.lat)&&ref.quartierDe(p.lat,p.lng)){BASCULE=true;setTimeout(()=>basculerVille(p),0)}},
@@ -1355,6 +1357,16 @@ function basculerVille(p){
   RT.de={lat:mePos.lat,lng:mePos.lng};RT.deTxt='Ma position';RT.deGps=true;RT.loin=null;RT.pays=null;RT.auto=false;
   calculer();
   if(RT.routes.length)guider();
+}
+/* version d'essai : un trajet de démonstration (Conakry : de l'avenue du Port au 1, avenue de la République, devant les lieux d'exemple) */
+function demoTrajet(){return VILLE==='conakry'?{de:[9.5163,-13.7052],vers:'avenue de la republique'}:null}
+function demoGuidage(){
+  const T=demoTrajet();if(!DEMO||!T||guide)return;
+  const r=ref.chercher(T.vers,{max:1})[0],a=r&&(r.adresse||ref.adresse(r.lat,r.lng));
+  if(!a){toast('Trajet de démonstration indisponible.');return}
+  startRoute(a);const d=ref.adresse(T.de[0],T.de[1]);
+  RT.de={lat:T.de[0],lng:T.de[1]};RT.deTxt=d?d.ligne1:'Point choisi';RT.deGps=false;calculer();
+  if(RT.routes.length)guider(true);else toast('Aucun trajet trouvé.');
 }
 function choisirDepart(){picking={but:'depart'};$('pickTxt').textContent='Touchez la carte pour choisir le départ';$('pick').hidden=false}
 $('pickNo').onclick=()=>{const pk=picking;picking=null;$('pick').hidden=true;if(pk&&pk.but==='etab-pos')$('ajout').hidden=false};
@@ -1448,13 +1460,13 @@ function rendreTrajet(cadre){
         <p class="info">${P.dep?'Le guidage vous fait sortir de '+esc(P.dep.nom)+' par ses rues, prend la route, puis passe':'Le guidage passe'} tout seul au plan de ${esc(VI.nom)} à l'entrée de la ville. Durée estimée sans trafic en direct.</p>`)(RT.pays)
       :`<p class="info prov">${RT.loin!=null?'Vous êtes à '+esc(fmtD(RT.loin))+' de '+esc(VI.nom)+'&nbsp;: '+(RT.paysEtat==='aucun'?'aucune route trouvée depuis votre position sur le réseau national. ':'')+'touchez «&nbsp;Démarrer&nbsp;», le guidage démarre tout seul à votre arrivée.'
         :'Votre position GPS est introuvable pour le moment. Touchez «&nbsp;Démarrer&nbsp;»&nbsp;: le guidage démarre tout seul dès que vous êtes localisé. Pour voir le trajet dès maintenant, choisissez un départ sur la carte.'}</p>`}
-    ${DEMO&&!r?'':`<div class="r-go${r?' colle':''}"><div class="actions">${DEMO?'':`<button class="bt vert${auto?' auto':''}" type="button" id="rGo" style="--auto:${AUTO_S}s">${I.aller}Démarrer</button>`}${r?`<button class="bt carre" type="button" id="rPartage" aria-label="Partager l'heure d'arrivée">${I.partager}</button>`:''}</div>${auto?'<p class="auto-txt" id="rAutoTxt" role="status">Départ automatique · touchez l\'écran pour attendre</p>':''}</div>`}
+    ${DEMO&&!r?'':`<div class="r-go${r?' colle':''}"><div class="actions">${DEMO?(r?`<button class="bt vert" type="button" id="rDemo">${I.aller}Voir le guidage</button>`:''):`<button class="bt vert${auto?' auto':''}" type="button" id="rGo" style="--auto:${AUTO_S}s">${I.aller}Démarrer</button>`}${r?`<button class="bt carre" type="button" id="rPartage" aria-label="Partager l'heure d'arrivée">${I.partager}</button>`:''}</div>${auto?'<p class="auto-txt" id="rAutoTxt" role="status">Départ automatique · touchez l\'écran pour attendre</p>':''}</div>`}
     ${r?`${gps?'':DEMO?'<p class="info prov">Version d\'essai : le guidage suit le GPS du téléphone ; ouvrez Itina Geo depuis le site pour être guidé.</p>':'<p class="info">Départ choisi sur la carte pour voir le trajet. «&nbsp;Démarrer&nbsp;» vous guide depuis votre position GPS.</p>'}
       <p class="info">Durée estimée sans trafic en direct${REG.eviter&&actifs().length?' ; les signalements sont pris en compte':''}.</p>
       <details class="etapes"><summary>Étapes (${r.etapes.length})</summary><ol>${r.etapes.map(e=>`<li><span>${esc(e.instruction)}</span><span>${fmtD(e.distance)}</span></li>`).join('')}</ol></details>`:''}`,'itineraire');
   fc.querySelectorAll('[data-m]').forEach(b=>b.onclick=()=>{RT.mode=b.dataset.m;calculer()});
   fc.querySelectorAll('[data-t]').forEach(b=>b.onclick=()=>{RT.choix=+b.dataset.t;rendreTrajet(false)});
-  if($('rGo'))$('rGo').onclick=()=>guider();if(r)$('rPartage').onclick=partagerArrivee;
+  if($('rGo'))$('rGo').onclick=()=>guider();if($('rDemo'))$('rDemo').onclick=()=>guider(true);if(r)$('rPartage').onclick=partagerArrivee;
   $('rDe').onclick=choisirDepart;if($('rMoi'))$('rMoi').onclick=departGps;
   if(auto){clearTimeout(AUTO_T);AUTO_T=setTimeout(()=>{AUTO_T=null;if(RT.auto&&feuille.dataset.vue==='itineraire'&&!guide&&!document.hidden){RT.auto=false;guider()}},AUTO_S*1000)}
   if(r&&cadre)cadrer(rs.flatMap(x=>x.ligne),17);
@@ -1467,20 +1479,22 @@ function partagerArrivee(){
 
 /* ---------- guidage pas à pas, sur cette carte ---------- */
 let guide=null;
-function guider(){
+function guider(demo){
   if(guide)return;
+  demo=!!demo&&DEMO;                                   /* démonstration (position simulée) : version d'essai seulement */
   if(RT.loin!=null&&RT.pays){guiderPays();return}
   arreterAuto();effacerBulles();
   if(!window.GuidageConakry){toast('Guidage indisponible : rechargez la page.');return}
   const box=document.createElement('div');document.body.appendChild(box);suspendreSuivi();
   try{
     /* toujours en direct, depuis le GPS : un trajet tracé depuis un départ choisi sur la carte est recalculé depuis la position réelle */
-    guide=GuidageConakry.ouvrir(box,ref,RT.a,{mode:RT.mode,itineraire:RT.deGps?RT.routes[RT.choix]:undefined,vue:'direct',demonstration:false,fond:!SANS_FOND,glyphs:GLYPHES,
+    guide=GuidageConakry.ouvrir(box,ref,RT.a,{...carteGuidage(),mode:RT.mode,itineraire:RT.deGps||demo?RT.routes[RT.choix]:undefined,vue:demo?'apercu':'direct',demonstration:demo,fond:!SANS_FOND,glyphs:GLYPHES,
       theme:themeEffectif()==='dark'?'sombre':'clair',signalements:REG.alertes?actifs():[],eviter:eviterListe(RT.mode),annoncesSignalements:REG.annonces,
       surSignalement:(type,p)=>ajouterSignal(type,p,true),
       surAvis:(id,la)=>avisSignal(id,la),
       surPartage:i=>envoyer('Mon heure d\'arrivée','J\'arrive vers '+heure(i.arrivee)+' à '+RT.a.ligne1+', '+RT.a.ligne2+' ('+fmtT(i.duree)+', '+fmtD(i.distance)+' avec Itina Geo).',lienDe(RT.a)),
       surFin:raison=>{guide=null;box.remove();reprendreSuivi();dessinerSignaux();if(raison==='arrive')showAddress(RT.a,'tap');else rendreTrajet(false)}});
+    if(demo)setTimeout(()=>{const j=box.querySelector('.gc-jouer');if(guide&&j&&!j.hidden)j.click()},700);   /* la démonstration démarre seule */
   }catch(e){guide=null;box.remove();reprendreSuivi();toast('Le guidage ne peut pas démarrer : '+e.message)}
 }
 
@@ -1773,7 +1787,8 @@ function fusion(){
 /* icône de chaque catégorie : un rond de la couleur du groupe, le dessin en blanc */
 function iconeEtab(k){
   const id='etab-'+k;if(map.hasImage(id))return;
-  const cv=document.createElement('canvas');cv.width=cv.height=64;const x=cv.getContext('2d');
+  const pr=Math.max(2,Math.min(4,Math.ceil(window.devicePixelRatio||2)));          /* nette sur tous les écrans */
+  const cv=document.createElement('canvas');cv.width=cv.height=32*pr;const x=cv.getContext('2d');x.scale(pr/2,pr/2);
   x.beginPath();x.arc(32,32,27,0,Math.PI*2);x.fillStyle=GL.couleur(k);x.fill();x.lineWidth=4;x.strokeStyle='#ffffff';x.stroke();
   x.save();x.translate(17,17);x.scale(1.25,1.25);x.strokeStyle='#ffffff';x.lineWidth=2.3;x.lineCap='round';x.lineJoin='round';
   for(const m of (GL.CATEGORIES[k]||GL.CATEGORIES.autre).ic.matchAll(/<(path|circle|rect)\s([^>]*?)\/?>/g)){
@@ -1781,7 +1796,35 @@ function iconeEtab(k){
     let p;try{if(m[1]==='path')p=new Path2D(a.d);else{p=new Path2D();if(m[1]==='circle')p.arc(+a.cx,+a.cy,+a.r,0,Math.PI*2);else if(p.roundRect)p.roundRect(+a.x,+a.y,+a.width,+a.height,+(a.rx||0));else p.rect(+a.x,+a.y,+a.width,+a.height)}}catch(e){continue}
     x.stroke(p);
   }
-  x.restore();map.addImage(id,x.getImageData(0,0,64,64),{pixelRatio:2});
+  x.restore();map.addImage(id,x.getImageData(0,0,cv.width,cv.height),{pixelRatio:pr});
+}
+/* pour le guidage : les lieux de la ville en pastilles, les lieux enregistrés (domicile, travail, favoris) et la ville */
+function enregistres(){
+  const l=[];if(LIEUX.domicile)l.push(Object.assign({type:'domicile'},LIEUX.domicile));if(LIEUX.travail)l.push(Object.assign({type:'travail'},LIEUX.travail));
+  for(const f of LIEUX.favoris)l.push(Object.assign({type:'favori'},f));
+  return l.filter(x=>x&&isFinite(x.lat)&&isFinite(x.lng)).map(x=>({type:x.type,nom:x.type==='domicile'?'Domicile':x.type==='travail'?'Travail':(x.t||'Favori'),lat:+x.lat,lng:+x.lng}));
+}
+function carteGuidage(){
+  const o={ville:VILLES[VILLE]?VILLES[VILLE].nom:'',enregistres:enregistres()};
+  if(GL&&ETABS.length){
+    o.lieux=ETABS.filter(l=>isFinite(l.lat)&&isFinite(l.lng)).map(l=>({nom:l.nom,lat:l.lat,lng:l.lng,cat:l.cat,r:(GL.CATEGORIES[l.cat]||{rang:3}).rang}));
+    o.categories={};for(const k of new Set(ETABS.map(l=>l.cat)))o.categories[k]={couleur:GL.couleur(k),ic:(GL.CATEGORIES[k]||GL.CATEGORIES.autre).ic};
+  }
+  return o;
+}
+/* lieux enregistrés sur la carte : épingles domicile (bleu), travail (brun), favoris (orange), au-dessus de tout le reste */
+function couchesMesLieux(){
+  if(map.getSource('mes-lieux'))return;
+  map.addSource('mes-lieux',{type:'geojson',data:FC()});
+  map.addLayer({id:'mes-lieux',type:'symbol',source:'mes-lieux',minzoom:9,layout:{'icon-image':['get','img'],'icon-anchor':'bottom','icon-allow-overlap':true,
+    'text-field':['step',['zoom'],'',13,['get','n']],'text-font':['NotoSansMedium'],'text-size':13,'text-anchor':'top','text-offset':[0,.25],'text-optional':true},
+    paint:{'text-color':css('--text')||'#1f2937','text-halo-color':css('--halo')||'#fff','text-halo-width':1.8}});
+  map.on('styleimagemissing',ev=>{const k=ev.id.startsWith('ge-')?ev.id.slice(3):null,G=window.GuidageConakry;if(k&&G&&G.ENREG&&G.ENREG[k])G.pastille(map,ev.id,G.ENREG[k].c,G.ENREG[k].ic,32,'epingle')});
+  dessinerMesLieux();
+}
+function dessinerMesLieux(){
+  const src=map&&map.getSource&&map.getSource('mes-lieux');if(!src)return;
+  src.setData(FC(enregistres().map(x=>({type:'Feature',properties:{n:safe(x.nom),img:'ge-'+x.type},geometry:{type:'Point',coordinates:[x.lng,x.lat]}}))));
 }
 const COUCHES_ETAB=['etab-1','etab-2','etab-3','etab-f'];
 function couchesEtab(){
@@ -2629,7 +2672,8 @@ CA.charger({base:VI.dossier}).then(r=>{
     const cible=openHash(),moi0=cible?null:lireMoi();
     /* dernière position connue dans ce plan, ou hors de tout plan : la carte s'ouvre dessus, au niveau de la rue */
     if(moi0&&(ref.quartierDe(moi0.lat,moi0.lng)||VILLE_IMPLICITE&&!villeDuPoint(moi0.lat,moi0.lng)))map.jumpTo({center:[moi0.lng,moi0.lat],zoom:17,padding:marges()});
-    else if(!cible&&!vue){const b=ref.bbox;sansMarge();map.fitBounds([[b[0],b[1]],[b[2],b[3]]],{padding:marges(),duration:0})}
+    else if(!cible&&!vue){const c=VILLE==='conakry'?[9.5125,-13.7095]:VI&&Array.isArray(VI.centre)?VI.centre:null;sansMarge();
+      if(c)map.jumpTo({center:[c[1],c[0]],zoom:VILLE==='conakry'?16:15.5,padding:marges()});else{const b=ref.bbox;map.fitBounds([[b[0],b[1]],[b[2],b[3]]],{padding:marges(),duration:0})}}
     /* comme Waze : la carte se cale sur ma position et me suit (pas quand un lien ouvre une adresse) */
     if(!cible){SUIVI.ville=VILLE_IMPLICITE;if(BV.ouvert)BV.apres=suivreMoi;else if(!BV.plusTard)suivreMoi()}
     drawNums();
