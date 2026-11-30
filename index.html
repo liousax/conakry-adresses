@@ -2,7 +2,7 @@
 <html lang="fr">
 <head>
 <meta charset="utf-8">
-<meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' 'sha256-NFKYXczPNvutUIV6wnnQyfD9SWZj7FU3vL9uxPOGpcQ=' 'sha256-AW/I4YKs9eYu9ua9nX3qc2BNNbZqN9NFREi2JRzl0iA='; style-src 'self' 'unsafe-inline' https://fonts.googleapis.com; font-src 'self' https://fonts.gstatic.com; img-src 'self' data: blob: https://server.arcgisonline.com https://*.supabase.co; connect-src 'self' https://server.arcgisonline.com https://*.supabase.co; worker-src 'self' blob:; child-src blob:; object-src 'none'; base-uri 'none'; form-action 'none'">
+<meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' 'sha256-NFKYXczPNvutUIV6wnnQyfD9SWZj7FU3vL9uxPOGpcQ=' 'sha256-pmqn5ukAlnUsDAcoYfo/J/DqDbld0xO4wdRl5z0aHqQ='; style-src 'self' 'unsafe-inline' https://fonts.googleapis.com; font-src 'self' https://fonts.gstatic.com; img-src 'self' data: blob: https://server.arcgisonline.com https://*.supabase.co; connect-src 'self' https://server.arcgisonline.com https://*.supabase.co; worker-src 'self' blob:; child-src blob:; object-src 'none'; base-uri 'none'; form-action 'none'">
 <meta name="referrer" content="strict-origin-when-cross-origin">
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
 <meta name="theme-color" content="#12a05c">
@@ -275,6 +275,12 @@ textarea.a-in{resize:vertical;line-height:1.4}
 .a-n{justify-self:end;color:var(--muted);font-size:12px}
 .a-ok{margin-top:16px;width:100%}
 .piege{position:absolute;left:-9999px;width:1px;height:1px;opacity:0}
+.rue-f fieldset{border:0;margin:10px 0 4px;padding:0;display:grid;gap:8px}.rue-f legend{font-weight:800;margin-bottom:6px}
+.rue-op{display:flex;align-items:center;gap:10px;min-height:46px;padding:8px 12px;border:1.5px solid var(--line);border-radius:14px;font-weight:700;cursor:pointer;background:var(--panel)}
+.rue-op input{width:20px;height:20px;accent-color:var(--accent);flex:none}.rue-op:has(input:checked){border-color:var(--accent);background:var(--accent-soft)}
+.rue-sens{display:grid;gap:8px;margin:0 0 4px 18px}.rue-sens .rue-op{font-weight:600}
+.rue-fl{display:inline-flex;width:28px;height:28px;flex:none;align-items:center;justify-content:center;border-radius:50%;background:#d92d20;color:#fff}.rue-fl svg{width:18px;height:18px}
+.rue-f textarea{width:100%;min-height:72px;resize:vertical}
 .code-box{display:flex;flex-wrap:wrap;align-items:center;gap:6px 12px;margin-top:12px;padding:14px;border-radius:16px;background:var(--accent-soft)}
 .code-box small{flex:1 0 100%;color:var(--muted);font-weight:600}.code-box b{flex:1;font:800 22px ui-monospace,SFMono-Regular,Menlo,monospace;letter-spacing:.06em}.code-box .bt{flex:none;min-height:42px}
 .mini{display:grid;gap:8px;margin-top:12px;padding:12px;border:1px solid var(--line);border-radius:16px}
@@ -781,6 +787,7 @@ function addLayers(){
   map.addLayer({id:'communes',type:'symbol',source:'communes',maxzoom:13.2,layout:{'text-field':['get','n'],'text-font':['NotoSansMedium'],'text-size':['interpolate',['linear'],['zoom'],9,11,12,15],'text-transform':'uppercase','text-letter-spacing':.22},paint:{'text-halo-width':2}});
   couchesEtab();
   couchesMesLieux();
+  couchesRues();
   peindre();
 }
 /* ---------- fond de secours, dessiné avec nos propres données ----------
@@ -1160,7 +1167,7 @@ function showAddress(a,from,garderVue){
     <div class="puces">${a.id?`<button class="puce" type="button" data-copy="${esc(a.id)}" aria-label="Copier l'identifiant ${esc(a.id)}">${I.copie}${esc(a.id)}</button>`:''}<button class="puce pc" type="button" data-copy="${esc(a.plusCodeCourt)}" aria-label="Copier le Plus Code ${esc(a.plusCodeCourt)}">${I.copie}${esc(a.plusCodeCourt)}</button></div>
     <div class="actions">${gps?`<button class="bt vert" type="button" id="share">${I.partager}Partager ma position</button><button class="bt" type="button" id="maj">Actualiser</button>`
       :`<button class="bt vert" type="button" id="goHere">${I.aller}Y aller</button><button class="bt carre" type="button" id="fav" aria-pressed="${fav}" aria-label="${fav?'Retirer des enregistrés':'Enregistrer'}">${I.etoile}</button><button class="bt carre" type="button" id="share" aria-label="Partager">${I.partager}</button><button class="bt carre" type="button" id="plus" aria-expanded="false" aria-label="Plus d'actions">${I.plus3}</button>`}</div>
-    <div class="plus" id="plusCorps" hidden><button class="bt" type="button" data-def="domicile">${I.maison}Définir comme domicile</button><button class="bt" type="button" data-def="travail">${I.travail}Définir comme travail</button>${GL?`<button class="bt" type="button" id="etabIci">${I.ajout}Ajouter un établissement ici</button>`:''}<button class="bt" type="button" id="sigIci">${I.alerte}Signaler un événement ici</button><button class="bt" type="button" id="lienCopie">${I.copie}Copier le lien</button></div>`,gps?'gps':'lieu');
+    <div class="plus" id="plusCorps" hidden><button class="bt" type="button" data-def="domicile">${I.maison}Définir comme domicile</button><button class="bt" type="button" data-def="travail">${I.travail}Définir comme travail</button>${GL?`<button class="bt" type="button" id="etabIci">${I.ajout}Ajouter un établissement ici</button>`:''}<button class="bt" type="button" id="sigIci">${I.alerte}Signaler un événement ici</button>${(RUES_OK||DEMO)&&ref?`<button class="bt" type="button" id="rueIci">${I.rue}Signaler une erreur de rue</button>`:''}<button class="bt" type="button" id="lienCopie">${I.copie}Copier le lien</button></div>`,gps?'gps':'lieu');
   fc.querySelectorAll('[data-copy]').forEach(b=>b.onclick=()=>copier(b.dataset.copy));
   if(gps)$('maj').onclick=ouSuisJe;
   else{
@@ -1169,6 +1176,7 @@ function showAddress(a,from,garderVue){
     $('plus').onclick=()=>{const c=$('plusCorps');c.hidden=!c.hidden;$('plus').setAttribute('aria-expanded',c.hidden?'false':'true');if(!c.hidden)feuille.classList.add('grande')};
     fc.querySelectorAll('[data-def]').forEach(b=>b.onclick=()=>{definirLieu(b.dataset.def,a);$('plusCorps').hidden=true});
     $('sigIci').onclick=()=>ouvrirSignal(a.position);
+    if($('rueIci'))$('rueIci').onclick=()=>signalerRue(a);
     if($('etabIci'))$('etabIci').onclick=()=>ajouterLieu(a);
     $('lienCopie').onclick=()=>copier(lienDe(a));
   }
@@ -1822,6 +1830,101 @@ function couchesMesLieux(){
   map.on('styleimagemissing',ev=>{const k=ev.id.startsWith('ge-')?ev.id.slice(3):null,G=window.GuidageConakry;if(k&&G&&G.ENREG&&G.ENREG[k])G.pastille(map,ev.id,G.ENREG[k].c,G.ENREG[k].ic,32,'epingle')});
   dessinerMesLieux();
 }
+/* ---------- erreurs de rues : sens interdit, rue fermée, rue qui n'existe pas, rue manquante (Itina Geo Connect 1.3) ----------
+   Tout le monde peut en signaler une ; l'équipe la vérifie dans gestion-lieux ; la correction validée change tout de suite le calcul
+   d'itinéraire de tous (ref.corriger du SDK), sans nouvelle version du plan. Version d'essai : correction simulée sur ce téléphone. */
+let RUES_OK=false,RUES_SERVICE=[],RUES_ESSAI=lire('itina-geo-rues-essai',[]),rueMinuteur=0;
+if(!Array.isArray(RUES_ESSAI))RUES_ESSAI=[];
+const capDe=(A,B)=>{const r=d=>d*Math.PI/180,y=Math.sin(r(B.lng-A.lng))*Math.cos(r(B.lat)),x=Math.cos(r(A.lat))*Math.sin(r(B.lat))-Math.sin(r(A.lat))*Math.cos(r(B.lat))*Math.cos(r(B.lng-A.lng));return(Math.atan2(y,x)*180/Math.PI+360)%360};
+const VERS=['le nord','le nord-est','l\'est','le sud-est','le sud','le sud-ouest','l\'ouest','le nord-ouest'],versDe=c=>VERS[Math.round(c/45)%8];
+const FLECHE='<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 20V5M6 11l6-6 6 6"/></svg>';
+const correctionsActives=()=>DEMO?RUES_ESSAI.filter(c=>c&&c.ville===VILLE):RUES_SERVICE;
+function appliquerRues(){
+  if(!ref||!ref.corriger)return;
+  ref.corriger(correctionsActives());dessinerRues();
+}
+async function chargerRues(){
+  if(!ref)return;
+  if(DEMO){RUES_OK=true;appliquerRues();return}
+  if(!CONNECT)return;
+  try{const r=await fetch(CONNECT.lieux+'/v1/rues?ville='+encodeURIComponent(VILLE),{signal:delai(8000)});
+    if(r.status===404){RUES_OK=false;return}                                        /* service pas encore en version 1.3 */
+    if(!r.ok)return;
+    const j=await r.json(),l=Array.isArray(j&&j.corrections)?j.corrections.slice(0,500):[];
+    const nouveau=!RUES_OK||JSON.stringify(l)!==JSON.stringify(RUES_SERVICE);RUES_OK=true;
+    if(nouveau){RUES_SERVICE=l;appliquerRues();if(RT.routes&&RT.routes.length&&feuille.dataset.vue==='itineraire'&&RT.de&&RT.a&&!guide)calculer()}
+  }catch(e){}
+}
+/* panneaux sur la carte : sens interdit (rond rouge, barre blanche), rue fermée (rond blanc cerclé de rouge) */
+function panneauRue(id,k){
+  const pr=Math.max(2,Math.min(4,Math.ceil(window.devicePixelRatio||2))),T=26,cv=document.createElement('canvas');cv.width=cv.height=T*pr;
+  const x=cv.getContext('2d');x.scale(pr,pr);x.shadowColor='rgba(0,0,0,.35)';x.shadowBlur=3;x.shadowOffsetY=1;
+  x.beginPath();x.arc(T/2,T/2,T/2-2,0,Math.PI*2);x.fillStyle=k==='interdit'?'#d92d20':'#ffffff';x.fill();x.shadowColor='transparent';
+  x.lineWidth=k==='interdit'?1.6:3.6;x.strokeStyle=k==='interdit'?'#ffffff':'#d92d20';x.beginPath();x.arc(T/2,T/2,T/2-(k==='interdit'?2.6:3.8),0,Math.PI*2);x.stroke();
+  if(k==='interdit'){x.fillStyle='#ffffff';x.fillRect(6.5,T/2-2.5,T-13,5)}
+  map.addImage(id,x.getImageData(0,0,cv.width,cv.height),{pixelRatio:pr});
+}
+function couchesRues(){
+  if(map.getSource('rues-corr'))return;
+  for(const k of ['interdit','fermee'])if(!map.hasImage('cr-'+k))panneauRue('cr-'+k,k);
+  map.addSource('rues-corr',{type:'geojson',data:FC()});
+  map.addLayer({id:'rues-corr',type:'symbol',source:'rues-corr',minzoom:13,layout:{'icon-image':['get','img'],'icon-size':['interpolate',['linear'],['zoom'],13,.7,17,1],'icon-allow-overlap':true,
+    'text-field':['step',['zoom'],'',15.5,['get','n']],'text-font':['NotoSansMedium'],'text-size':12,'text-anchor':'top','text-offset':[0,1],'text-optional':true},
+    paint:{'text-color':'#b42318','text-halo-color':css('--halo')||'#fff','text-halo-width':1.6}});
+  dessinerRues();
+}
+function dessinerRues(){
+  const src=map&&map.getSource&&map.getSource('rues-corr');if(!src)return;
+  src.setData(FC(correctionsActives().filter(c=>c&&isFinite(c.lat)&&isFinite(c.lng)&&c.lat!==null&&(c.type==='interdit'||c.type==='fermee')).map(c=>({type:'Feature',
+    properties:{img:'cr-'+c.type,n:c.type==='interdit'?'Sens interdit':c.toute?'Rue fermée':'Passage fermé'},geometry:{type:'Point',coordinates:[c.lng,c.lat]}}))));
+}
+function signalerRue(a){
+  const p=a.position,n=ref&&ref._nearest?ref._nearest(p.lat,p.lng,60,v=>v.highway!=='pedestrian'):null,v=n?n.v:null;
+  let cap=null;if(n){const g=v.segs[n.gi],A=g[n.i-1],B=g[n.i];if(A&&B)cap=Math.round(capDe({lat:A.lat,lng:A.lon},{lat:B.lat,lng:B.lon}))%360}
+  const nom=v?(v.nom||''):'',mb=map.getBearing?map.getBearing():0;
+  const fl=c=>`<span class="rue-fl" style="transform:rotate(${Math.round(c-mb)}deg)">${FLECHE}</span>`;
+  const op=(val,txt,coche)=>`<label class="rue-op"><input type="radio" name="t" value="${val}"${coche?' checked':''}>${txt}</label>`;
+  montrer(`<div class="sur">Erreur sur la carte${FERMER}</div><h1>Signaler une erreur</h1>
+    <div class="l2">${v?esc(safe(nom))+' · '+esc(a.ligne2):'Aucune rue à moins de 60 m · '+esc(a.ligne2)}</div>
+    <form id="rueForm" class="rue-f" novalidate><fieldset><legend>Quelle erreur ?</legend>
+      ${v?op('sens','Sens interdit')+(cap!==null?`<div class="rue-sens" id="rueSens" hidden>${[cap,(cap+180)%360].map(c=>`<label class="rue-op"><input type="radio" name="cap" value="${c}">${fl(c)}Interdit en allant vers ${versDe(c)}</label>`).join('')}</div>`:'')
+        +op('fermee','Rue fermée aux voitures')+op('inexistante','Cette rue n\'existe pas'):''}
+      ${op('manquante','Il manque une rue ici',!v)}${op('autre','Autre erreur')}</fieldset>
+      <label class="a-l" for="rueTexte">Précisions (facultatif)</label><textarea class="a-in" id="rueTexte" maxlength="300" rows="3" placeholder="Par exemple : panneau sens interdit à l'entrée de la rue"></textarea>
+      <input type="text" id="ruePiege" class="piege" tabindex="-1" autocomplete="off" aria-hidden="true">
+      <p class="a-err" id="rueErr" role="alert"></p>
+      <div class="actions"><button type="submit" class="bt vert">${I.ok}${DEMO?'Simuler la correction':'Envoyer à l\'équipe'}</button></div>
+      <p class="info">${DEMO?'Version d\'essai : rien n\'est envoyé. La correction est simulée sur ce téléphone, et le guidage en tient compte.':'L\'équipe Itina Geo vérifie chaque signalement. Une fois la carte corrigée, le guidage de tout le monde en tient compte. N\'écrivez ni votre nom ni votre numéro.'}</p>
+      ${DEMO&&RUES_ESSAI.length?`<p class="info">Corrections simulées sur ce téléphone : ${RUES_ESSAI.length}<button type="button" class="lien" id="rueEfface">Tout effacer</button></p>`:''}
+    </form>`,'rue');
+  feuille.classList.add('grande');
+  const f=$('rueForm'),err=m=>{$('rueErr').textContent=m||''};
+  f.querySelectorAll('input[name=t]').forEach(r=>r.onchange=()=>{err('');if($('rueSens'))$('rueSens').hidden=!(f.querySelector('input[name=t]:checked')||{}).value||f.querySelector('input[name=t]:checked').value!=='sens'});
+  if($('rueEfface'))$('rueEfface').onclick=()=>{RUES_ESSAI=[];ecrire('itina-geo-rues-essai',RUES_ESSAI);appliquerRues();toast('Corrections simulées effacées.');showAddress(a,'tap',true)};
+  f.onsubmit=async e=>{
+    e.preventDefault();err('');
+    const t=f.querySelector('input[name=t]:checked'),c=f.querySelector('input[name=cap]:checked'),texte=$('rueTexte').value.trim();
+    if(!t)return err('Choisissez l\'erreur.');
+    const type=t.value;
+    if(type==='sens'&&!c)return err('Choisissez le sens interdit.');
+    if(type==='autre'&&!texte)return err('Décrivez l\'erreur en quelques mots.');
+    const surRue=v&&type!=='manquante';
+    const corps={ville:VILLE,type,voie:surRue?v.code:undefined,nom:surRue?nom.slice(0,120):undefined,lat:+p.lat.toFixed(6),lng:+p.lng.toFixed(6),cap:c?+c.value:undefined,texte:texte||undefined,piege:$('ruePiege').value||undefined};
+    if(DEMO){
+      const k={sens:'interdit',fermee:'fermee',inexistante:'inexistante'}[type];
+      if(k){RUES_ESSAI=RUES_ESSAI.concat([{ville:VILLE,type:k,voie:corps.voie,nom:corps.nom,toute:k==='inexistante',lat:corps.lat,lng:corps.lng,r:30,cap:corps.cap}]).slice(-50);
+        ecrire('itina-geo-rues-essai',RUES_ESSAI);appliquerRues();toast('Correction simulée : le guidage en tient compte sur ce téléphone.')}
+      else toast('Version d\'essai : signalement gardé sur ce téléphone.');
+      showAddress(a,'tap',true);return;
+    }
+    const b=f.querySelector('button[type=submit]');b.disabled=true;
+    try{const {r,j}=await poster('/v1/rue/signaler',corps);
+      if(r.status===201||r.status===200){toast(r.status===200?'Merci : d\'autres l\'avaient déjà signalé. L\'équipe va vérifier.':'Merci : l\'équipe Itina Geo va vérifier.');showAddress(a,'tap',true)}
+      else err(r.status===429?'Trop de signalements depuis cette connexion : réessayez dans une heure.':(j&&j.erreur&&j.erreur.message)||'Envoi impossible pour le moment.')}
+    catch(x){err('Pas de connexion : réessayez plus tard.')}
+    finally{b.disabled=false}
+  };
+}
 function dessinerMesLieux(){
   const src=map&&map.getSource&&map.getSource('mes-lieux');if(!src)return;
   src.setData(FC(enregistres().map(x=>({type:'Feature',properties:{n:safe(x.nom),img:'ge-'+x.type},geometry:{type:'Point',coordinates:[x.lng,x.lat]}}))));
@@ -2201,9 +2304,11 @@ function avisSignal(id,encore){
   if(x.sid&&CONNECT&&!DEMO)poster('/v1/signalement/avis',{id:x.sid,ville:x.v||VILLE,encore:!!encore}).catch(()=>{});
 }
 function partageDemarrer(){
+  chargerRues();                                       /* corrections de rues (version d'essai : celles simulées sur ce téléphone) */
   if(!CONNECT||DEMO)return;
   chargerSignaux();clearInterval(sigMinuteur);sigMinuteur=setInterval(chargerSignaux,180000);
-  document.addEventListener('visibilitychange',()=>{if(document.hidden){if(synMin){clearTimeout(synMin);synMin=0;synchroniser()}}else{chargerSignaux();synchroPlus(1500)}});
+  clearInterval(rueMinuteur);rueMinuteur=setInterval(()=>{if(!document.hidden)chargerRues()},300000);
+  document.addEventListener('visibilitychange',()=>{if(document.hidden){if(synMin){clearTimeout(synMin);synMin=0;synchroniser()}}else{chargerSignaux();synchroPlus(1500);chargerRues()}});
   if(SYN)synchroPlus(800);
   setInterval(()=>{if(!document.hidden)synchroPlus(0)},300000);
 }
@@ -2690,7 +2795,7 @@ CA.charger({base:VI.dossier}).then(r=>{
     absent?'Ce plan n\'est pas encore sur ce site'+(DEMO?'.':' (dossier <code>'+esc(VI.dossier)+'</code>). L\'équipe le fabrique avec le <a href="studio.html'+SUFFIXE+'">studio</a>.')
       :'Pas de connexion, ou le plan n\'est pas encore gardé sur cet appareil. Réessayez une fois connecté.'+(e&&e.message?' ('+esc(e.message)+')':''),true)});
 window.__itinaGeo={REG,LIEUX,actifs,ajouterSignal,get RT(){return RT},get guide(){return guide},map,BV,get GN(){return GN_OK},get GND(){return GN_DATA},get RESEAU(){return RESEAU},bienvenue:o=>ouvrirBienvenue(!!o),get BULLES(){return BULLES.length},
-  get ETABS(){return ETABS},get MES(){return MES},get CONNECT(){return CONNECT},get SIG(){return SIG},get SYN(){return SYN},synchroniser,garderLieux,avisSignal,chargerSignaux,ficheEtab:id=>ficheEtab(etab(id)),chargerEtabs,ajouterLieu,phLire,get PHOTOS_BASE(){return PHOTOS_BASE}};
+  get ETABS(){return ETABS},get MES(){return MES},get CONNECT(){return CONNECT},get SIG(){return SIG},get SYN(){return SYN},synchroniser,garderLieux,avisSignal,chargerSignaux,ficheEtab:id=>ficheEtab(etab(id)),chargerEtabs,ajouterLieu,phLire,get PHOTOS_BASE(){return PHOTOS_BASE},chargerRues,signalerRue,get RUES_OK(){return RUES_OK},get corrections(){return ref&&ref.corrections||[]}};
 })();
 </script>
 </body>

@@ -2,7 +2,7 @@
 <html lang="fr">
 <head>
 <meta charset="utf-8">
-<meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' 'sha256-NFKYXczPNvutUIV6wnnQyfD9SWZj7FU3vL9uxPOGpcQ=' 'sha256-8l6JdX++UIVBdb3TmfWeFTvUTqMBwiSxs+ErxSwd4AE='; style-src 'self' 'unsafe-inline' https://fonts.googleapis.com; font-src 'self' https://fonts.gstatic.com; img-src 'self' data: blob: https://server.arcgisonline.com https://*.supabase.co; connect-src 'self' https://server.arcgisonline.com https://overpass-api.de https://overpass.kumi.systems https://*.supabase.co; worker-src 'self' blob:; child-src blob:; object-src 'none'; base-uri 'none'; form-action 'none'">
+<meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' 'sha256-NFKYXczPNvutUIV6wnnQyfD9SWZj7FU3vL9uxPOGpcQ=' 'sha256-VNTTkxb4BRiwFvyzzjujzw2q05KVrgr4wksFvEz+Xx0='; style-src 'self' 'unsafe-inline' https://fonts.googleapis.com; font-src 'self' https://fonts.gstatic.com; img-src 'self' data: blob: https://server.arcgisonline.com https://*.supabase.co; connect-src 'self' https://server.arcgisonline.com https://overpass-api.de https://overpass.kumi.systems https://*.supabase.co; worker-src 'self' blob:; child-src blob:; object-src 'none'; base-uri 'none'; form-action 'none'">
 <meta name="referrer" content="strict-origin-when-cross-origin">
 <meta name="robots" content="noindex">
 <meta name="viewport" content="width=device-width,initial-scale=1">
@@ -40,7 +40,10 @@ html,body{height:100%}body{margin:0;font-family:var(--font);background:var(--bg)
 .cat-r{flex:none;width:30px;height:30px;border-radius:50%;display:grid;place-items:center;color:#fff}
 .cat-r svg{width:17px;height:17px;fill:none;stroke:currentColor;stroke-width:2.2;stroke-linecap:round;stroke-linejoin:round}
 .badge{font:700 11px var(--font);padding:2px 8px;border-radius:999px;background:var(--soft);color:var(--muted);white-space:nowrap}
-.badge.ok{background:#dcfce7;color:#166534}.badge.att{background:#fef3c7;color:#92400e}.badge.non{background:#fee2e2;color:#991b1b}
+.badge.ok{background:#dcfce7;color:#166534}
+.rk{width:30px;height:30px;border-radius:50%;border:2.5px solid #fff;box-shadow:0 1px 4px rgba(0,0,0,.35);display:flex;align-items:center;justify-content:center;font:800 16px var(--font);color:#fff;cursor:pointer;padding:0}
+.rk-sens,.rk-interdit{background:#d92d20}.rk-fermee{background:#fff;border:4px solid #d92d20;color:#d92d20}.rk-inexistante{background:#475467}.rk-double{background:#1a56db}.rk-manquante{background:#7a5af8}.rk-autre{background:#98a2b3}
+.rk-c{outline:2px dashed #16a34a;outline-offset:2px}.g-sous{margin:18px 0 8px;font-size:15px}.g-fl{display:inline-block;color:#d92d20;font-weight:800}.badge.att{background:#fef3c7;color:#92400e}.badge.non{background:#fee2e2;color:#991b1b}
 .diff{font-size:13px;margin-top:8px;border-collapse:collapse;width:100%}.diff td{padding:4px 6px;border-top:1px solid var(--line);vertical-align:top}.diff td:first-child{color:var(--muted);white-space:nowrap}
 .diff del{color:#b91c1c}.diff ins{color:#166534;text-decoration:none;font-weight:600}
 .g-stats{display:grid;grid-template-columns:repeat(auto-fill,minmax(150px,1fr));gap:6px;margin-top:8px}
@@ -89,7 +92,7 @@ let VILLE=new URLSearchParams(location.search).get('ville');if(!Object.prototype
 const VI=VILLES[VILLE];
 const lireS=k=>{try{return JSON.parse(sessionStorage.getItem(k)||'null')}catch(e){return null}},ecrireS=(k,v)=>{try{v==null?sessionStorage.removeItem(k):sessionStorage.setItem(k,JSON.stringify(v))}catch(e){}};
 const lireL=k=>{try{return JSON.parse(localStorage.getItem(k)||'null')}catch(e){return null}},ecrireL=(k,v)=>{try{localStorage.setItem(k,JSON.stringify(v));return true}catch(e){return false}};
-let CFG=null,SESSION=lireS('itina-geo-equipe'),ref=null,DONNEES=null,PUBLIC=null,STATIQUE=null,onglet='attente',map=null,marques=[],vu=null;
+let CFG=null,SESSION=lireS('itina-geo-equipe'),ref=null,DONNEES=null,PUBLIC=null,STATIQUE=null,onglet='attente',map=null,marques=[],vu=null,RUES=null,RUES_ERR='';
 const OSM_CLE='itina-geo-osm-'+VILLE;let OSM=lireL(OSM_CLE);
 const svgCat=k=>`<svg viewBox="0 0 24 24" aria-hidden="true">${(GL.CATEGORIES[k]||GL.CATEGORIES.autre).ic}</svg>`;
 const rond=k=>`<span class="cat-r" style="background:${GL.couleur(k)}">${svgCat(k)}</span>`;
@@ -145,12 +148,14 @@ async function comptesVilles(){
 async function charger(){
   if(!SESSION||!CFG)return;
   try{DONNEES=await equipe('liste',{ville:VILLE})}catch(e){msg(e.message);DONNEES=null}
+  if(DONNEES){try{RUES=await equipe('rues',{ville:VILLE});RUES_ERR=''}catch(e){RUES=null;RUES_ERR=/inconnue/i.test(e.message)?'Le service n\'est pas encore en version 1.3.':e.message}}
   rendre(); comptesVilles();
 }
 
 /* ---------- listes ---------- */
-const ONGLETS=[['attente','À vérifier'],['photos','Photos'],['modifs','Modifications'],['retours','Signalements'],['publies','Publiés'],['archives','Refusés, retirés'],['osm','OpenStreetMap'],['fichier','Fichier lieux.json']];
+const ONGLETS=[['attente','À vérifier'],['photos','Photos'],['modifs','Modifications'],['retours','Signalements'],['rues','Rues'],['publies','Publiés'],['archives','Refusés, retirés'],['osm','OpenStreetMap'],['fichier','Fichier lieux.json']];
 function compte(k){
+  if(k==='rues')return RUES?RUES.retours.length:null;
   if(k==='osm')return OSM&&OSM.lieux?OSM.lieux.length:0;if(k==='fichier')return null;if(!DONNEES)return null;
   if(k==='retours')return DONNEES.retours.length;const l=DONNEES.lieux;
   if(k==='photos')return l.filter(x=>x.statut==='publie'&&x.photosAttente&&x.photosAttente.length).reduce((n,x)=>n+x.photosAttente.length,0);
@@ -191,7 +196,7 @@ function diff(l){
 function rendre(){
   onglets();
   const L=$('liste');let html='',pts=[];
-  if(['attente','modifs','retours','publies','archives'].includes(onglet)&&!DONNEES){L.innerHTML=SESSION?'<p class="g-vide">Chargement…</p>':'<p class="g-vide">Connectez-vous pour voir les fiches envoyées depuis la carte.</p>';points([]);return}
+  if(['attente','modifs','retours','rues','publies','archives'].includes(onglet)&&!DONNEES){L.innerHTML=SESSION?'<p class="g-vide">Chargement…</p>':'<p class="g-vide">Connectez-vous pour voir les fiches envoyées depuis la carte.</p>';points([]);return}
   if(onglet==='attente'){const l=DONNEES.lieux.filter(x=>x.statut==='en_attente');pts=l;
     html=l.length?l.map(x=>carte(x,`<button class="btn vert" type="button" data-d="publier" data-v="1">Publier · vérifiée</button><button class="btn" type="button" data-d="publier">Publier</button><button class="btn rouge" type="button" data-d="refuser">Refuser</button>`)).join(''):'<p class="g-vide">Aucune fiche à vérifier.</p>'}
   else if(onglet==='photos'){const l=DONNEES.lieux.filter(x=>x.statut==='publie'&&x.photosAttente&&x.photosAttente.length);pts=l;
@@ -206,10 +211,11 @@ function rendre(){
     html=l.length?l.map(x=>carte(x,`<button class="btn" type="button" data-d="verifier" data-v="${x.verifie?0:1}">${x.verifie?'Retirer « vérifié »':'Marquer vérifié'}</button><button class="btn rouge" type="button" data-d="retirer">Retirer de la carte</button>`)).join(''):'<p class="g-vide">Aucune fiche publiée.</p>'}
   else if(onglet==='archives'){const l=DONNEES.lieux.filter(x=>x.statut==='refuse'||x.statut==='retire');pts=l;
     html=l.length?l.map(x=>carte(x,`<button class="btn" type="button" data-d="publier">Republier</button>`)).join(''):'<p class="g-vide">Rien ici.</p>'}
+  else if(onglet==='rues')html=vueRues();
   else if(onglet==='osm')html=vueOSM();
   else html=vueFichier();
   L.innerHTML=html;lier();
-  if(onglet==='osm')points(OSM&&OSM.lieux||[],true);else if(onglet!=='fichier')points(pts);
+  if(onglet==='rues'){lierRues();pointsRues()}else if(onglet==='osm')points(OSM&&OSM.lieux||[],true);else if(onglet!=='fichier')points(pts);
 }
 const trouver=id=>DONNEES&&DONNEES.lieux.find(x=>x.id===id)||(OSM&&OSM.lieux||[]).find(x=>x.id===id)||(STATIQUE||[]).find(x=>x.id===id)||null;
 function lier(){
@@ -232,6 +238,64 @@ function demanderMotif(fiche,f){
 async function decider(id,decision,plus){
   try{await equipe('decider',Object.assign({id,decision},plus||{}));msg({photo_publier:'Photo publiée.',photo_refuser:'Photo refusée et effacée.',photo_retirer:'Photo retirée de la carte.',publier:'Publiée : visible sur la carte.',refuser:'Fiche refusée.',retirer:'Retirée de la carte.',appliquer:'Modification appliquée.',rejeter_modif:'Modification rejetée.',verifier:'Mis à jour.'}[decision]||'Fait.');await charger()}
   catch(e){msg(e.message)}
+}
+
+/* ---------- erreurs de rues : signalées depuis la carte, corrigées ici ; une correction s'applique au guidage de toutes les applis ---------- */
+const TYPES_RUE={sens:'Sens interdit',fermee:'Rue fermée aux voitures',inexistante:'Rue qui n\'existe pas',manquante:'Rue manquante',autre:'Autre erreur'};
+const TYPES_CORR={interdit:'Sens interdit',double:'Rue à double sens',fermee:'Passage fermé',inexistante:'Rue retirée du guidage'};
+const VERS=['le nord','le nord-est','l\'est','le sud-est','le sud','le sud-ouest','l\'ouest','le nord-ouest'],versDe=c=>VERS[Math.round(c/45)%8];
+const nomRue=r=>r.nom||(r.voie&&ref&&ref.voieParCode&&ref.voieParCode[r.voie]?ref.voieParCode[r.voie].nom:'')||r.voie||'';
+function vueRues(){
+  if(!RUES)return `<div class="g-boite"><h2>Erreurs de rues</h2><p>${esc(RUES_ERR||'Chargement…')}</p><p>Pour activer cet onglet : dans Supabase, collez le fichier SQL des rues (SQL Editor, puis Run), puis mettez à jour la fonction « lieux » (version 1.3).</p></div>`;
+  const sig=RUES.retours.length?RUES.retours.map(r=>{
+    const acts=r.type==='sens'?'<button class="btn vert" type="button" data-rc="interdit">Interdire ce sens</button><button class="btn" type="button" data-rc="double">Rue à double sens</button>'
+      :r.type==='fermee'?'<button class="btn vert" type="button" data-rc="fermee">Fermer ici</button><button class="btn" type="button" data-rc="fermee-toute">Fermer toute la rue</button>'
+      :r.type==='inexistante'?'<button class="btn vert" type="button" data-rc="inexistante">Retirer la rue du guidage</button>'
+      :'<button class="btn vert" type="button" data-rd="traite">Traité</button>';
+    return `<article class="g-fiche" data-rue="${esc(r.id)}"><header><b>${esc(TYPES_RUE[r.type]||r.type)}</b><span class="badge att">${esc(date(r.vu_le||r.cree_le))}</span>${r.n>1?`<span class="badge">${+r.n} personnes</span>`:''}</header>
+      <p>${nomRue(r)?esc(nomRue(r))+' · ':''}${esc(adresseTxt(r))}</p>
+      ${r.type==='sens'&&r.cap!=null?`<p>Interdit en allant vers ${esc(versDe(r.cap))} <span class="g-fl" style="transform:rotate(${+r.cap}deg)">↑</span></p>`:''}
+      ${r.texte?`<p>« ${esc(r.texte)} »</p>`:''}
+      <div class="g-act"><button class="btn" type="button" data-rv>Voir</button>${acts}<button class="btn rouge" type="button" data-rd="refuser">Refuser</button></div></article>`}).join(''):'<p class="g-vide">Aucune erreur de rue signalée.</p>';
+  const cor=RUES.corrections.length?`<h3 class="g-sous">Corrections en place (${RUES.corrections.length})</h3>`+RUES.corrections.map(c=>`<article class="g-fiche" data-corr="${esc(c.id)}"><header><b>${esc(TYPES_CORR[c.type]||c.type)}</b><span class="badge ok">${esc(date(c.maj))}</span></header>
+      <p>${esc(nomRue(c))}${c.toute?' · toute la rue':c.lat!=null?' · '+esc(adresseTxt(c)):''}${c.type==='interdit'&&c.cap!=null?' · interdit vers '+esc(versDe(c.cap)):''}</p>${c.note?`<p>« ${esc(c.note)} »</p>`:''}
+      <div class="g-act">${c.lat!=null?'<button class="btn" type="button" data-cv>Voir</button>':''}<button class="btn rouge" type="button" data-ca>Annuler la correction</button></div></article>`).join(''):'';
+  return '<p class="g-vide">Une correction validée s\'applique au guidage de toutes les applis : elles la reçoivent à leur ouverture, ou dans les 5 minutes.</p>'+sig+cor;
+}
+function lierRues(){
+  if(!RUES)return;const L=$('liste');
+  L.querySelectorAll('[data-rue]').forEach(f=>{const r=RUES.retours.find(x=>x.id===f.dataset.rue);if(!r)return;
+    f.querySelector('[data-rv]').onclick=()=>voirRue(r,f);
+    f.querySelectorAll('[data-rc]').forEach(b=>b.onclick=()=>{const k=b.dataset.rc;deciderRue(r.id,'corriger',k==='fermee-toute'?{type:'fermee',toute:true}:{type:k})});
+    f.querySelectorAll('[data-rd]').forEach(b=>b.onclick=()=>deciderRue(r.id,b.dataset.rd))});
+  L.querySelectorAll('[data-corr]').forEach(f=>{const c=RUES.corrections.find(x=>x.id===f.dataset.corr);if(!c)return;
+    const v=f.querySelector('[data-cv]');if(v)v.onclick=()=>voirRue(c,f);
+    const a=f.querySelector('[data-ca]');a.onclick=async()=>{
+      if(!a.dataset.ok){a.dataset.ok='1';a.textContent='Confirmer l\'annulation';setTimeout(()=>{if(a.isConnected){delete a.dataset.ok;a.textContent='Annuler la correction'}},5000);return}
+      a.disabled=true;try{await equipe('correction/annuler',{id:c.id});msg('Correction annulée : le guidage revient au plan.');await charger()}catch(e){msg(e.message);a.disabled=false}}});
+}
+async function deciderRue(id,decision,correction){
+  try{await equipe('rue/decider',Object.assign({id,decision},correction?{correction}:{}));
+    msg(decision==='corriger'?'Correction appliquée : le guidage de toutes les applis en tient compte.':decision==='refuser'?'Signalement refusé.':'Signalement traité.');await charger()}
+  catch(e){msg(e.message)}
+}
+function voirRue(x,fiche){
+  if(!map||x.lat===null||!isFinite(x.lat))return;
+  document.querySelectorAll('.g-fiche').forEach(f=>f.classList.toggle('vue',f===fiche));
+  map.flyTo({center:[x.lng,x.lat],zoom:18,duration:700});
+  new maplibregl.Popup({closeButton:true,offset:18}).setLngLat([x.lng,x.lat]).setHTML(`<b>${esc(TYPES_RUE[x.type]||TYPES_CORR[x.type]||'')}</b><br>${esc(nomRue(x))}`).addTo(map);
+}
+function pointsRues(){
+  if(!map||!RUES)return;marques.forEach(m=>m.remove());marques=[];
+  const src=map.getSource('osm');if(src)src.setData({type:'FeatureCollection',features:[]});
+  const tous=RUES.retours.map(r=>({x:r,cls:'rk-'+r.type,cap:r.type==='sens'&&r.cap!=null?+r.cap:null}))
+    .concat(RUES.corrections.filter(c=>c.lat!=null&&isFinite(c.lat)).map(c=>({x:c,cls:'rk-c rk-'+c.type,cap:c.type==='interdit'&&c.cap!=null?+c.cap:null})));
+  for(const {x,cls,cap} of tous.slice(0,500)){
+    const e=document.createElement('button');e.type='button';e.className='rk '+cls;e.textContent=cap!=null?'↑':x.type==='manquante'?'+':x.type==='autre'?'?':x.type==='double'?'⇅':'';
+    e.title=(TYPES_RUE[x.type]||TYPES_CORR[x.type]||'')+(nomRue(x)?' · '+nomRue(x):'');e.setAttribute('aria-label',e.title);e.onclick=()=>voirRue(x,null);
+    marques.push(new maplibregl.Marker({element:e,rotation:cap!=null?cap:0,rotationAlignment:'map'}).setLngLat([x.lng,x.lat]).addTo(map));
+  }
+  if(tous.length&&!vu){const xs=tous.map(t=>t.x.lng),ys=tous.map(t=>t.x.lat);map.fitBounds([[Math.min(...xs),Math.min(...ys)],[Math.max(...xs),Math.max(...ys)]],{padding:60,maxZoom:17,duration:500})}
 }
 
 /* ---------- OpenStreetMap : les lieux qui ont un nom, dans le cadre de la ville ---------- */

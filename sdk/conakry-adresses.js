@@ -27,6 +27,15 @@ function dist(a, b) {
   return 2 * R * Math.asin(Math.sqrt(h));
 }
 const NK = p => p.lat.toFixed(6) + ',' + p.lon.toFixed(6);
+/* corrections de rues : direction d'un tronçon (degrés, 0 = nord, 90 = est), écart entre deux directions, tronçon passant près d'un point */
+const capDe = (A, B) => { const y = Math.sin(rad(B.lon - A.lon)) * Math.cos(rad(B.lat)), x = Math.cos(rad(A.lat)) * Math.sin(rad(B.lat)) - Math.sin(rad(A.lat)) * Math.cos(rad(B.lat)) * Math.cos(rad(B.lon - A.lon)); return (Math.atan2(y, x) * 180 / Math.PI + 360) % 360; };
+const ecartCap = (a, b) => { const d = Math.abs(a - b) % 360; return d > 180 ? 360 - d : d; };
+const presDe = (c, A, B) => {
+  if (Math.min(A.lat, B.lat) > c.lat + c.dLat || Math.max(A.lat, B.lat) < c.lat - c.dLat || Math.min(A.lon, B.lon) > c.lng + c.dLon || Math.max(A.lon, B.lon) < c.lng - c.dLon) return false;
+  const kx = 111320 * Math.cos(rad(c.lat)), ky = 110574, ax = (A.lon - c.lng) * kx, ay = (A.lat - c.lat) * ky, dx = (B.lon - A.lon) * kx, dy = (B.lat - A.lat) * ky, L2 = dx * dx + dy * dy;
+  const t = L2 ? Math.max(0, Math.min(1, -(ax * dx + ay * dy) / L2)) : 0, x = ax + t * dx, y = ay + t * dy; return x * x + y * y <= c.r * c.r;
+};
+const TYPES_CORRECTION = ['interdit', 'double', 'fermee', 'inexistante'];
 
 /* ---------------------------------------------------------------------
    1. NUMÉROTATION (copie exacte de l'appli agent de Kaloum)
@@ -421,6 +430,51 @@ class Referentiel {
     }
     return out.slice(0, max);
   }
+  /* ---------- CORRECTIONS DE RUES ----------
+     Validées par l'équipe (Itina Geo Connect), elles changent le calcul d'itinéraire tout de suite, sans nouvelle version du plan.
+     [{ type, voie?, lat?, lng?, r?, cap?, toute? }] :
+       - interdit    : à r mètres du point (30 par défaut), on ne roule plus dans la direction cap (degrés, 0 = nord) ;
+       - double      : à r mètres du point, la rue se prend dans les deux sens (le plan la croyait à sens unique) ;
+       - fermee      : à r mètres du point, ou toute la rue (voie, avec toute: true ou sans point), fermée aux voitures et aux motos ;
+       - inexistante : la rue (voie) n'existe pas : plus aucun trajet ne l'emprunte, même à pied.
+     À pied, seule « inexistante » compte. Rend le nombre de corrections retenues. */
+  corriger(liste) {
+    const l = [];
+    for (const c of Array.isArray(liste) ? liste.slice(0, 500) : []) {
+      if (!c || !TYPES_CORRECTION.includes(c.type)) continue;
+      const voie = typeof c.voie === 'string' && /^[A-Za-z0-9_.-]{1,60}$/.test(c.voie) ? c.voie : null, pt = isFinite(c.lat) && isFinite(c.lng) && c.lat !== null && c.lng !== null;
+      const toute = c.type === 'inexistante' || (c.type === 'fermee' && (c.toute === true || !pt));
+      if (toute ? !voie : !pt) continue;
+      if (c.type === 'interdit' && !isFinite(c.cap)) continue;
+      const r = Math.min(Math.max(+c.r || 30, 5), 300), lat = pt ? +c.lat : null;
+      l.push({ type: c.type, voie, toute, lat, lng: pt ? +c.lng : null, r, cap: isFinite(c.cap) && c.cap !== null ? ((+c.cap % 360) + 360) % 360 : null,
+        dLat: r / 110574, dLon: pt ? r / (111320 * Math.max(0.2, Math.cos(rad(lat)))) : 0 });
+    }
+    const cle = JSON.stringify(l);
+    if (cle !== this._cleCorr) {
+      this._cleCorr = cle; this._graph = {};
+      const code = c => (this.voieParCode[c] || this.voieParAncienCode[c] || {}).code || c;
+      this._corr = { pts: l.filter(c => !c.toute), sans: new Set(l.filter(c => c.type === 'inexistante').map(c => code(c.voie))),
+        fermees: new Set(l.filter(c => c.type === 'fermee' && c.toute).map(c => code(c.voie))), liste: l };
+    }
+    return l.length;
+  }
+  get corrections() { return this._corr ? this._corr.liste.map(c => ({ type: c.type, voie: c.voie, lat: c.lat, lng: c.lng, r: c.r, cap: c.cap, toute: c.toute })) : []; }
+  /* rue retirée par une correction (inexistante, ou fermée en entier pour les véhicules) */
+  _retiree(v, pied) { const K = this._corr; return !!K && (K.sans.has(v.code) || (!pied && K.fermees.has(v.code))); }
+  /* sens permis sur un morceau de tronçon (A → B) : celui du plan, puis les corrections proches ; avecFermees false aux bouts du trajet
+     (on peut partir d'une rue fermée ou y arriver : on ne la traverse pas) */
+  _sens(ow0, A, B, pied, avecFermees) {
+    let av = ow0 >= 0, ar = ow0 <= 0; const K = this._corr;
+    if (pied || !K || !K.pts.length) return [av, ar];
+    let dbl = false, ferme = false; const caps = [];
+    for (const c of K.pts) { if (!presDe(c, A, B)) continue; if (c.type === 'double') dbl = true; else if (c.type === 'fermee') ferme = true; else if (c.type === 'interdit') caps.push(c.cap); }
+    if (dbl) av = ar = true;
+    if (ferme && avecFermees) av = ar = false;
+    if (caps.length) { const k = capDe(A, B); for (const cp of caps) { if (ecartCap(k, cp) < 60) av = false; if (ecartCap((k + 180) % 360, cp) < 60) ar = false; } }
+    return [av, ar];
+  }
+
   /* ---------- ITINÉRAIRE ---------- */
   _graphe(mode) {
     if (this._graph[mode]) return this._graph[mode];
@@ -428,10 +482,12 @@ class Referentiel {
     const id = p => { const k = NK(p); let i = ids.get(k); if (i === undefined) { i = pts.length; ids.set(k, i); pts.push(p); adj.push([]); } return i; };
     this.voies.forEach((v, vi) => {
       if (!pied && v.highway === 'pedestrian') return;
+      if (this._retiree(v, pied)) return;                                     /* corrections : rue inexistante ou fermée en entier */
       const vit = pied ? 1.35 : (this.vitesses[v.highway] || 5);
       v.segs.forEach((g, gi) => { const ow = pied || libre ? 0 : (v.ow[gi] || 0); for (let i = 1; i < g.length; i++) {
         const a = id(g[i - 1]), b = id(g[i]); if (a === b) continue; const L = dist(g[i - 1], g[i]);
-        if (ow >= 0) adj[a].push([b, L, L / vit, vi, gi, i]); if (ow <= 0) adj[b].push([a, L, L / vit, vi, gi, -i]);
+        const [av, ar] = this._sens(ow, g[i - 1], g[i], pied, true);
+        if (av) adj[a].push([b, L, L / vit, vi, gi, i]); if (ar) adj[b].push([a, L, L / vit, vi, gi, -i]);
       } });
     });
     /* raccords : un bout de rue qui s'arrête à quelques mètres d'une autre rue sans la toucher (deux sources de
@@ -525,7 +581,7 @@ class Referentiel {
        Un seul réseau sert aux deux (un réseau pèse environ autant que le plan lui-même en mémoire). */
     const libre = !!opts._libre && mode !== 'pied', reseau = libre ? 'libre' : mode === 'moto' ? 'voiture' : mode, acc = mode === 'moto' ? 1.2 : 1;
     const G = this._graphe(reseau);
-    const okV = v => mode === 'pied' || v.highway !== 'pedestrian';
+    const okV = v => (mode === 'pied' || v.highway !== 'pedestrian') && !this._retiree(v, mode === 'pied');
     /* départ et arrivée raccrochés à la rue la plus proche : 150 m par défaut ; opts.rayon (départ) et opts.rayonArrivee (arrivée)
        l'élargissent pour le réseau national (on part d'une petite rue, on va vers un village loin des grandes routes).
        La recherche s'élargit par paliers : la rue la plus proche est trouvée vite. */
@@ -539,7 +595,8 @@ class Referentiel {
     /* tronçons de départ et d'arrivée : même vitesse que le reste du trajet (la moto est accélérée à la fin, comme le reste) */
     const vitS = mode === 'pied' ? 1.35 : (this.vitesses[S.v.highway] || 5), vitT = mode === 'pied' ? 1.35 : (this.vitesses[T.v.highway] || 5);
     const LS = dist(S.v.segs[S.gi][S.i - 1], S.v.segs[S.gi][S.i]), LT = dist(T.v.segs[T.gi][T.i - 1], T.v.segs[T.gi][T.i]);
-    const owS = mode === 'pied' || libre ? 0 : (S.v.ow[S.gi] || 0), owT = mode === 'pied' || libre ? 0 : (T.v.ow[T.gi] || 0);
+    const sensBout = (X, ow) => { const [av, ar] = this._sens(ow, X.v.segs[X.gi][X.i - 1], X.v.segs[X.gi][X.i], mode === 'pied', false); return av && ar ? 0 : av ? 1 : ar ? -1 : ow; };          /* les deux sens interdits : on garde le plan */
+    const owS = sensBout(S, mode === 'pied' || libre ? 0 : (S.v.ow[S.gi] || 0)), owT = sensBout(T, mode === 'pied' || libre ? 0 : (T.v.ow[T.gi] || 0));
     const N = G.pts.length, SRC = N, DST = N + 1;
     /* zones signalées (route coupée ou inondée, embouteillage…) : contrôlées sur la géométrie des tronçons parcourus (voir _zones) */
     const Z = Array.isArray(opts.eviter) && opts.eviter.length ? this._zones(G, opts.eviter, okV) : null;
