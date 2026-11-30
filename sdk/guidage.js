@@ -19,7 +19,7 @@
      { surAvis(id, toujoursLa) } : « Toujours là ? » à l'approche d'un signalement ;
    - { surPartage({ arrivee, duree, distance, destination }) } : « Partager l'arrivée » ;
    - { theme: 'clair' | 'sombre' } (sinon d'après le téléphone).
-   Comme sur l'écran d'une Tesla (options facultatives) :
+   Écran de guidage (options facultatives) :
    - { ville: 'Conakry' } : sous le nom de la rue où l'on roule, la commune et la ville (« Kaloum, Conakry ») ;
    - { lieux: [{ nom, lat, lng, cat }], categories: { cat: { couleur, ic } } } : les lieux (pharmacies, écoles…) en pastilles nettes ;
    - { enregistres: [{ type: 'domicile' | 'travail' | 'favori', nom, lat, lng }] } : les lieux enregistrés, plus visibles que le reste.
@@ -461,7 +461,7 @@ const CSS = `.gc{--gc-ui:#fff;--gc-tx:#0a1220;--gc-mu:#526073;--gc-bt:rgba(10,22
 .gc-moi{width:46px;height:46px}.gc-moi svg{width:46px;height:46px;display:block}
 .gc-pin{width:30px;height:42px;filter:drop-shadow(0 2px 3px rgba(0,0,0,.4))}
 @media (min-width:760px){.gc-haut{right:auto;width:min(540px,calc(100% - 20px))}.gc-bas{left:12px;right:auto;bottom:12px;width:min(540px,calc(100% - 24px));border-radius:22px;padding-bottom:12px}.gc-pied{bottom:calc(var(--gc-bas,90px) + 24px)}.gc-msg{bottom:calc(var(--gc-bas,90px) + 100px)}.gc-sig{align-items:center}.gc-sigc{border-radius:24px}}
-/* ---- écran façon Tesla : cartes claires et nettes, texte foncé, la carte reste au premier plan ---- */
+/* ---- écran de guidage : cartes claires et nettes, texte foncé, la carte reste au premier plan ---- */
 .gc-band{position:relative;background:#ffffff;color:#111827;border:1px solid rgba(15,23,42,.08);box-shadow:0 12px 30px -14px rgba(15,23,42,.5);min-height:88px;cursor:pointer;padding-right:58px}
 .gc.sombre .gc-band{background:#111827;color:#f3f4f6;border-color:rgba(255,255,255,.08)}
 .gc-ic{background:none;box-shadow:none;width:60px;height:60px}
@@ -731,7 +731,7 @@ function ouvrir(conteneur, ref, adresse, opts) {
     if (enAttente) { const e = enAttente; enAttente = null; afficher(e); } else if (M.P) ensemble(coords(M.P), 0);
   });
   const dessinerRoute = c => { if (pret && map.getSource('route')) map.getSource('route').setData(FC(c && c.length > 1 ? [{ type: 'Feature', properties: {}, geometry: { type: 'LineString', coordinates: c } }] : [])); };
-  /* trafic d'après les signalements des conducteurs, comme les couleurs de la Tesla : orange = ralenti (travaux, route inondée, danger),
+  /* trafic d'après les signalements des conducteurs, en couleurs : orange = ralenti (travaux, route inondée, danger),
      rouge = bouché (embouteillage : la file d'attente en amont ; accident), rouge foncé = route coupée */
   const TRAFIC = { bouchon: { t: 2, avant: 350, apres: 60 }, accident: { t: 2, avant: 250, apres: 60 }, travaux: { t: 1, avant: 120, apres: 120 }, inondation: { t: 1, avant: 100, apres: 100 }, danger: { t: 1, avant: 60, apres: 60 }, coupee: { t: 3, avant: 60, apres: 60 } };
   const trafic = P => { const l = []; for (const x of sigSur(P)) { const r = TRAFIC[x.g.type]; if (r) l.push([Math.max(0, x.s - r.avant), Math.min(P.total, x.s + r.apres), r.t]); } return l; };
@@ -828,7 +828,7 @@ function ouvrir(conteneur, ref, adresse, opts) {
     else puis.hidden = true;
     q('.gc-haut').classList.toggle('avec-puis', !puis.hidden || liste);
   }
-  /* toutes les étapes qui suivent (comme la liste de la Tesla) : la longueur de chaque étape, puis la destination */
+  /* toutes les étapes qui suivent : la longueur de chaque étape, puis la destination */
   let listeOuverte = false;
   function remplirListe() {
     const L = q('.gc-liste'); if (L.hidden) return;
@@ -855,7 +855,7 @@ function ouvrir(conteneur, ref, adresse, opts) {
   };
   q('.gc-lb').onclick = ev => { ev.stopPropagation(); basculerListe(); };
   q('.gc-band').onclick = () => basculerListe();
-  /* rue où l'on roule, avec la commune et la ville (« Kaloum, Conakry »), comme en bas de l'écran de la Tesla */
+  /* rue où l'on roule, avec la commune et la ville (« Kaloum, Conakry »), en bas de l'écran */
   let ici = { t: 0, p: null, txt: '' };
   const lieuDe = p => {
     if (!p || !isFinite(p.lat) || !ref.adresse) return '';
