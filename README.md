@@ -98,6 +98,8 @@ Rues © contributeurs OpenStreetMap, licence ODbL : citer « © OpenStreetMap »
 
 Limites des communes absentes d'OpenStreetMap (`sources/limites-officielles.json`) : [geoBoundaries](https://www.geoboundaries.org), d'après le Programme alimentaire mondial et OCHA (2023), licence CC BY 3.0 IGO. Elles ne servent que si OpenStreetMap n'a pas la limite et qu'aucune limite n'a été tracée dans l'atelier ; la carte les cite alors dans ses sources.
 
+Bâtiments (`data/batiments/`) : [Google Open Buildings v3](https://sites.research.google/open-buildings/), licence CC BY 4.0 (images de 2023). Données modifiées : le studio ne garde que les bâtiments de confiance 0,7 ou plus situés à moins de 250 m d'une rue du plan, et arrondit leurs contours à environ 1 m. La carte cite la source dès que les bâtiments s'affichent.
+
 Bibliothèques incluses : voir `lib/LICENCES.txt`.
 
 ## Lieux (établissements)
