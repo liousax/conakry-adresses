@@ -2,7 +2,7 @@
 <html lang="fr">
 <head>
 <meta charset="utf-8">
-<meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' 'sha256-NFKYXczPNvutUIV6wnnQyfD9SWZj7FU3vL9uxPOGpcQ=' 'sha256-OtDPN+Pg/UKYSyzOBfy0mwIcRMkOoLp12r5K/Muko/M='; style-src 'self' 'unsafe-inline' https://fonts.googleapis.com; font-src 'self' https://fonts.gstatic.com; img-src 'self' data: blob: https://server.arcgisonline.com https://*.supabase.co; connect-src 'self' https://server.arcgisonline.com https://*.supabase.co; worker-src 'self' blob:; child-src blob:; object-src 'none'; base-uri 'none'; form-action 'none'">
+<meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' 'sha256-NFKYXczPNvutUIV6wnnQyfD9SWZj7FU3vL9uxPOGpcQ=' 'sha256-7seVzATmlXDx0hedXm3exp3O9UQIOOftXboUlX9M0lY='; style-src 'self' 'unsafe-inline' https://fonts.googleapis.com; font-src 'self' https://fonts.gstatic.com; img-src 'self' data: blob: https://server.arcgisonline.com https://*.supabase.co; connect-src 'self' https://server.arcgisonline.com https://*.supabase.co; worker-src 'self' blob:; child-src blob:; object-src 'none'; base-uri 'none'; form-action 'none'">
 <meta name="referrer" content="strict-origin-when-cross-origin">
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
 <meta name="theme-color" content="#12a05c">
@@ -1951,7 +1951,7 @@ function signalerRue(a){
 }
 /* ---------- bâtiments vus par satellite (Google Open Buildings, CC BY 4.0), publiés par le studio dans data/…/batiments/ ----------
    À partir du zoom 15, seulement les tuiles visibles (lib/batiments.js) ; rien ne se charge pour une ville sans bâtiments publiés. */
-const BATI={index:null,tuiles:new Map(),enCours:new Set(),lie:false};
+const BATI={index:null,tuiles:new Map(),enCours:new Set(),lie:false,vu:null};
 async function chargerBatiments(){
   if(!window.BatimentsItina||!VI)return;
   try{const r=await fetch(VI.dossier+'batiments/index.json',{signal:delai(8000)});if(!r.ok)return;
@@ -1961,23 +1961,23 @@ async function chargerBatiments(){
 const couleursBat=()=>themeEffectif()==='dark'?['#222a36','#2e3949']:['#e4dfd5','#cdc5b6'];
 function couchesBatiments(){
   if(!BATI.index||!map||!map.getStyle||!map.getStyle())return;
-  if(!map.getSource('bat'))map.addSource('bat',{type:'geojson',data:FC(),attribution:'Bâtiments : <a href="https://sites.research.google/open-buildings/" target="_blank" rel="noopener noreferrer">Google Open Buildings</a> (CC BY 4.0)'});
+  if(!map.getSource('bat')){map.addSource('bat',{type:'geojson',data:FC(),attribution:'Bâtiments : <a href="https://sites.research.google/open-buildings/" target="_blank" rel="noopener noreferrer">Google Open Buildings</a> (CC BY 4.0)'});BATI.vu=null}
   const avant=['casing-ailleurs','casing'].find(id=>map.getLayer(id)),[f,l]=couleursBat();
   if(!map.getLayer('bat-f'))map.addLayer({id:'bat-f',type:'fill',source:'bat',minzoom:15,paint:{'fill-color':f,'fill-opacity':['interpolate',['linear'],['zoom'],15,.4,16.5,.95]}},avant);
   if(!map.getLayer('bat-l'))map.addLayer({id:'bat-l',type:'line',source:'bat',minzoom:16,paint:{'line-color':l,'line-width':.6}},avant);
   if(!BATI.lie){BATI.lie=true;map.on('moveend',majBatiments)}
   majBatiments();
 }
+function tuilesVues(I,B){if(map.getZoom()<15)return[];const bb=map.getBounds();return B.tuilesDans(bb.getSouth(),bb.getWest(),bb.getNorth(),bb.getEast(),I.z).filter(c=>I.tuiles[c]).slice(0,24)}
 async function majBatiments(){
-  const src=map&&map.getSource&&map.getSource('bat'),I=BATI.index,B=window.BatimentsItina;if(!src||!I||!B)return;
-  if(map.getZoom()<15){src.setData(FC());return}
-  const bb=map.getBounds(),cles=B.tuilesDans(bb.getSouth(),bb.getWest(),bb.getNorth(),bb.getEast(),I.z).filter(c=>I.tuiles[c]).slice(0,24);
-  await Promise.all(cles.filter(c=>!BATI.tuiles.has(c)&&!BATI.enCours.has(c)).map(async c=>{
+  const I=BATI.index,B=window.BatimentsItina;if(!map||!map.getSource||!map.getSource('bat')||!I||!B)return;
+  await Promise.all(tuilesVues(I,B).filter(c=>!BATI.tuiles.has(c)&&!BATI.enCours.has(c)).map(async c=>{
     BATI.enCours.add(c);
     try{const [x,y]=c.split('/'),r=await fetch(VI.dossier+'batiments/'+(+I.z)+'-'+(+x)+'-'+(+y)+'.json',{signal:delai(15000)});if(r.ok)BATI.tuiles.set(c,B.versGeoJSON(await r.json()))}catch(e){}
     BATI.enCours.delete(c)}));
-  const f=[];for(const c of cles){const t=BATI.tuiles.get(c);if(t)for(const x of t)f.push(x)}
-  src.setData(FC(f));
+  const src=map.getSource('bat');if(!src)return;
+  const cles=tuilesVues(I,B).filter(c=>BATI.tuiles.has(c)),sig=cles.join(' ');   /* la vue a pu bouger pendant le chargement */
+  if(sig!==BATI.vu){BATI.vu=sig;const f=[];for(const c of cles)for(const x of BATI.tuiles.get(c))f.push(x);src.setData(FC(f))}   /* mêmes tuiles qu'avant : rien à refaire */
   if(BATI.tuiles.size>48)for(const c of [...BATI.tuiles.keys()]){if(!cles.includes(c))BATI.tuiles.delete(c);if(BATI.tuiles.size<=32)break}   /* mémoire du téléphone */
 }
 function dessinerMesLieux(){
