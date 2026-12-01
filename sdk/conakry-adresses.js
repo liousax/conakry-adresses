@@ -11,7 +11,7 @@
 }(typeof self !== 'undefined' ? self : this, function () {
 'use strict';
 
-const VERSION = '1.1.0';
+const VERSION = '1.2.0';
 const ATTRIBUTION = 'Plan d\'adressage provisoire Conakry Adresses · rues © contributeurs OpenStreetMap (ODbL)';
 /* mêmes constantes que le plan de Kaloum : les numéros y sont identiques */
 const STEP = 10, R = 6371000, mLat = 111320, mLon = 111320 * Math.cos(9.51 * Math.PI / 180);
@@ -428,6 +428,13 @@ class Referentiel {
     if (!out.length) {                          /* nom de quartier seul */
       for (const l of lieux) if (l.type === 'quartier' && q.every(w => match(w, l.t))) out.push({ type: 'quartier', libelle: 'Quartier ' + l.q.nom + ' · ' + l.q.cp, lat: l.q.lat, lng: l.q.lng, score: 0.8 });
     }
+    /* nom de commune seul (« Kaloum », « commune de Matoto ») : la commune en tête, avant les rues qui portent son nom */
+    const qc = q.filter(w => w !== 'commune' && w !== 'de');
+    for (const l of lieux) {
+      if (l.type !== 'commune' || l.t.length !== qc.length || !l.t.every((w, j) => qc[j] === w) || out.some(r => r.type === 'commune' && r.commune === l.c.code)) continue;
+      const qs3 = this.quartiers.filter(x => x.commune === l.c.code); if (!qs3.length) continue;
+      out.unshift({ type: 'commune', commune: l.c.code, libelle: 'Commune de ' + l.c.nom + ' · ' + l.c.cp, lat: qs3.reduce((a, x) => a + x.lat, 0) / qs3.length, lng: qs3.reduce((a, x) => a + x.lng, 0) / qs3.length, score: 1 });
+    }
     return out.slice(0, max);
   }
   /* ---------- CORRECTIONS DE RUES ----------
@@ -700,8 +707,21 @@ async function charger(opts) {
   const get = async u => { const r = await fetch(new URL(u, base).href, { cache: opts.cache || 'default' }); if (!r.ok) throw new Error('Référentiel introuvable (' + r.status + ') : ' + u); return r.json(); };
   const index = await get('index.json');
   if (!index || index.format !== 'conakry-adresses' || index.v !== 1) throw new Error('Format de référentiel inconnu');
-  const voies = await get(index.fichiers.voies);
+  const voies = typeof opts.progres === 'function' ? await lireAvecProgres(new URL(index.fichiers.voies, base).href, opts, index.tailles && +index.tailles.voies > 0 ? +index.tailles.voies : null) : await get(index.fichiers.voies);
   return new Referentiel(index, voies);
+}
+/* opts.progres(reçus, total) pendant le téléchargement des rues : total vient de index.tailles.voies (octets), sinon null */
+async function lireAvecProgres(url, opts, total) {
+  const r = await fetch(url, { cache: opts.cache || 'default' });
+  if (!r.ok) throw new Error('Référentiel introuvable (' + r.status + ') : ' + url);
+  if (!r.body || !r.body.getReader || typeof TextDecoder === 'undefined') return r.json();
+  const lecteur = r.body.getReader(), morceaux = []; let recu = 0;
+  for (;;) {
+    const { done, value } = await lecteur.read(); if (done) break;
+    morceaux.push(value); recu += value.byteLength; try { opts.progres(recu, total); } catch (e) { }
+  }
+  const tout = new Uint8Array(recu); let i = 0; for (const m of morceaux) { tout.set(m, i); i += m.byteLength; }
+  return JSON.parse(new TextDecoder().decode(tout));
 }
 /* même chose à partir d'objets déjà en mémoire */
 const depuis = (index, voies) => new Referentiel(index, voies);

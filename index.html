@@ -2,7 +2,7 @@
 <html lang="fr">
 <head>
 <meta charset="utf-8">
-<meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' 'sha256-NFKYXczPNvutUIV6wnnQyfD9SWZj7FU3vL9uxPOGpcQ=' 'sha256-wCqniNpwfYtNEbr8YtJCIKCkVpiyhuTkyZxGe93qT5U='; style-src 'self' 'unsafe-inline' https://fonts.googleapis.com; font-src 'self' https://fonts.gstatic.com; img-src 'self' data: blob: https://server.arcgisonline.com https://*.supabase.co; connect-src 'self' https://server.arcgisonline.com https://*.supabase.co; worker-src 'self' blob:; child-src blob:; object-src 'none'; base-uri 'none'; form-action 'none'">
+<meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' 'sha256-NFKYXczPNvutUIV6wnnQyfD9SWZj7FU3vL9uxPOGpcQ=' 'sha256-3VfaEsmMlEIcn8dlN+bqPT6n9X7sR76i5GcAOzhpWT0='; style-src 'self' 'unsafe-inline' https://fonts.googleapis.com; font-src 'self' https://fonts.gstatic.com; img-src 'self' data: blob: https://server.arcgisonline.com https://*.supabase.co; connect-src 'self' https://server.arcgisonline.com https://*.supabase.co; worker-src 'self' blob:; child-src blob:; object-src 'none'; base-uri 'none'; form-action 'none'">
 <meta name="referrer" content="strict-origin-when-cross-origin">
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
 <meta name="theme-color" content="#12a05c">
@@ -14,7 +14,6 @@
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-title" content="Itina Geo">
 <link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&display=swap">
 <link rel="stylesheet" href="lib/maplibre-gl.css">
 <link rel="stylesheet" href="style.css">
 <script>if(window.top!==window.self){document.documentElement.style.display='none';try{window.top.location=window.self.location.href}catch(e){}}</script>
@@ -134,6 +133,8 @@ button{font-family:inherit}
 .oter .ic{width:16px;height:16px}
 .pied{display:flex;flex-wrap:wrap;gap:4px 16px;margin:16px 0 2px;font-size:13px;color:var(--muted)}
 .pied a{color:var(--muted);font-weight:600}
+.pied a{display:inline-block;padding:13px 0;margin:-13px 0}
+.poignee::before{content:"";position:absolute;left:0;right:0;top:-6px;bottom:-14px}
 /* itinéraire */
 .pts{display:grid;grid-template-columns:16px 1fr;gap:8px 10px;align-items:center;font-size:14.5px;margin:8px 0}
 .pts i{width:12px;height:12px;border-radius:50%;display:block;margin:0 auto}.pts .a{border:3px solid var(--moi);box-sizing:border-box}.pts .b{background:var(--rouge)}
@@ -224,6 +225,8 @@ details.commune summary small{color:var(--muted);font-weight:600}
 .status div{max-width:440px}
 .status .logo{width:72px;height:72px;margin:0 auto 14px;display:block}
 .status h3{font:800 20px var(--font);margin:0 0 6px}
+.a-voisin{margin:0 0 12px;padding:12px 14px;border-radius:14px;background:color-mix(in srgb,var(--jaune,#ffc400) 22%,var(--panel));color:var(--fg);font-size:14px}.a-voisin p{margin:0 0 8px}.a-voisin .actions{display:flex;gap:8px;flex-wrap:wrap}.a-voisin .bt{flex:1 1 auto;min-height:44px}
+.st-barre{width:min(260px,70vw);height:6px;margin:14px auto 0;border-radius:3px;background:var(--line);overflow:hidden}.st-barre i{display:block;height:100%;width:0;background:var(--vif,#19d67c);transition:width .2s}
 .status .err-act{display:flex;gap:10px;justify-content:center;flex-wrap:wrap;margin:18px 0 0}.status .err-act .bt{text-decoration:none;flex:0 0 auto}
 .maplibregl-ctrl-bottom-right{bottom:calc(var(--feuille,160px) + 4px)}
 .maplibregl-ctrl-bottom-left{bottom:calc(var(--feuille,160px) + 4px)}
@@ -402,7 +405,7 @@ input,textarea{caret-color:var(--accent)}
 @supports not ((backdrop-filter:blur(1px)) or (-webkit-backdrop-filter:blur(1px))){.barre,.rond,.fab,.fab-zoom,.vit,.filtre-cat,.maj,.pick,.menu-villes{background:var(--panel)}}
 .fab-zoom .fab{background:transparent;border:0;box-shadow:none;-webkit-backdrop-filter:none;backdrop-filter:none}
 .barre{border-radius:18px}.barre-q{border-radius:18px;font:550 16px var(--font);letter-spacing:.01em}
-.ville{border-radius:12px;background:color-mix(in srgb,var(--fg) 7%,transparent);font:650 14px var(--font)}
+.ville{border-radius:12px;background:color-mix(in srgb,var(--fg) 7%,transparent);font:650 14px var(--font);height:44px}
 .rond,.fab{border-radius:16px}.fab-zoom{border-radius:16px}.fab-zoom .fab{border-radius:0}.fab-zoom .fab+.fab{border-top:1px solid var(--fil)}
 .fab[aria-pressed="true"]{background:var(--vif);color:var(--on-vif);border-color:transparent}
 .menu-villes{border-radius:18px}.menu-villes a,.menu-villes .tout button{border-radius:12px}.menu-villes .sep{font:650 11.5px var(--font);letter-spacing:.08em}
@@ -729,6 +732,8 @@ $('status').querySelector('.hint').textContent='Chargement du plan de '+VI.nom+'
 /* ---------- carte ---------- */
 /* version d'essai (artefact) : ni fond de carte distant, ni GPS, ni appli hors ligne */
 const SANS_FOND=!!window.ITINA_SANS_FOND,DEMO=!!window.ITINA_DEMO;
+/* police Inter : demandée après le premier affichage, pour ne pas le retarder sur un réseau lent (gardée ensuite pour le hors ligne) */
+(()=>{const l=document.createElement('link');l.rel='stylesheet';l.href='https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&display=swap';document.head.appendChild(l)})();
 const ESRI='https://server.arcgisonline.com/ArcGIS/rest/services/';
 const tuilesPlan=()=>[ESRI+'Canvas/'+(themeEffectif()==='dark'?'World_Dark_Gray_Base':'World_Light_Gray_Base')+'/MapServer/tile/{z}/{y}/{x}'];
 const GLYPHES=window.ITINA_GLYPHES||new URL('glyphs/{fontstack}/{range}.pbf',location.href).href.replace('%7Bfontstack%7D','{fontstack}').replace('%7Brange%7D','{range}');
@@ -1805,7 +1810,7 @@ async function chargerEtabs(){
       if(j&&GL.basePhotos(j.photos)){PHOTOS_BASE=j.photos;ecrire('itina-geo-photos-base',PHOTOS_BASE)}}
     catch(e){const c=lire(cle,[]);ETAB_SERVICE=(Array.isArray(c)?c:[]).map(surService).filter(Boolean);const b=lire('itina-geo-photos-base',null);if(GL.basePhotos(b))PHOTOS_BASE=b}
     for(const m of MES)if(m.ville===VILLE){const s=ETAB_SERVICE.find(x=>x.id===m.id);if(s)m.statut=s.statut==='retire'?'retire':'publie'}
-    garderMes();envoyerEnAttente().then(envoyerPhotosEnAttente);
+    garderMes();renvoyer();
   }
   fusion();
   const h=dec(location.hash.slice(1));if(ID_ETAB.test(h)&&feuille.dataset.vue!=='etab')openHash();
@@ -1970,6 +1975,11 @@ function couchesBatiments(){
   if(!BATI.lie){BATI.lie=true;map.on('moveend',majBatiments)}
   majBatiments();
 }
+/* première ouverture : le service worker ne prend la main qu'après le chargement ; on redemande l'index des bâtiments et les
+   carrés déjà vus pour qu'il les garde (sinon, sans réseau, les bâtiments n'apparaîtraient qu'à partir de la 2e ouverture) */
+if('serviceWorker' in navigator)navigator.serviceWorker.addEventListener('controllerchange',()=>{if(!BATI.index||!VI)return;
+  fetch(VI.dossier+'batiments/index.json').catch(()=>{});
+  for(const c of BATI.tuiles.keys()){const [x,y]=c.split('/');fetch(VI.dossier+'batiments/'+(+BATI.index.z)+'-'+(+x)+'-'+(+y)+'.json').catch(()=>{})}});
 function tuilesVues(I,B){if(map.getZoom()<15)return[];const bb=map.getBounds();return B.tuilesDans(bb.getSouth(),bb.getWest(),bb.getNorth(),bb.getEast(),I.z).filter(c=>I.tuiles[c]).slice(0,24)}
 async function majBatiments(){
   const I=BATI.index,B=window.BatimentsItina;if(!map||!map.getSource||!map.getSource('bat')||!I||!B)return;
@@ -2265,6 +2275,7 @@ function ouvrirAjout(a,pos,existant,cat){
     if(!v.ok)for(const x of v.erreurs)erreurA(x.champ==='position'?'nom':x.champ,x.message);
     if(!modif&&!$('aAccord').checked){erreurA('accord',DEMO?'Cochez cette case pour enregistrer la fiche.':'Cochez cette case pour envoyer la fiche.');bon=false}
     if(!bon){const p=F.querySelector('.a-err:not(:empty)');if(p)p.scrollIntoView({block:'center'});return}
+    if(!modif&&!F.dataset.voisinOk){const vs=voisinSemblable(v.lieu);if(vs){montrerVoisin(F,vs);return}}
     const CH=['nom','cat','lat','lng','tel','wa','web','horaires','h24','desc'],pareil=modif&&CH.every(k=>JSON.stringify(v.lieu[k]??null)===JSON.stringify(ajout.existant[k]??null));
     if(pareil&&!nouvelles.length){toast('Aucun changement.');return}
     $('aEnvoyer').disabled=true;
@@ -2278,6 +2289,24 @@ function ouvrirAjout(a,pos,existant,cat){
     }finally{const b=$('aEnvoyer');if(b)b.disabled=false}
   };
 }
+/* un lieu au nom semblable à moins de 30 m (déjà sur la carte ou parmi mes fiches) : on le montre avant d'envoyer un doublon */
+function voisinSemblable(l){
+  const mots=x=>new Set(GL.normaliser(x||'').split(' ').filter(w=>w.length>1)),a=mots(l.nom);if(!a.size)return null;
+  let best=null;
+  for(const e of ETABS){if(!e||e.statut==='retire'||!isFinite(e.lat)||!isFinite(e.lng))continue;
+    const d=distLL([l.lat,l.lng],[e.lat,e.lng]);if(d>30)continue;
+    const b=mots(e.nom);if(!b.size)continue;let c=0;for(const w of a)if(b.has(w))c++;
+    const na=GL.normaliser(l.nom),nb=GL.normaliser(e.nom),proche=na===nb||na.includes(nb)||nb.includes(na)||c/Math.min(a.size,b.size)>=0.6;
+    if(proche&&(!best||d<best.d))best={e,d}}
+  return best;
+}
+function montrerVoisin(F,vs){
+  let box=$('aVoisin');if(!box){box=document.createElement('div');box.id='aVoisin';box.className='a-voisin';box.setAttribute('role','alert');$('aEnvoyer').before(box)}
+  box.innerHTML=`<p>Un lieu semblable existe déjà à ${Math.max(1,Math.round(vs.d))} m : « ${esc(vs.e.nom)} ». Voulez-vous le modifier plutôt ?</p><div class="actions"><button type="button" class="bt" id="aVoisinVoir">Voir ce lieu</button><button type="button" class="bt" id="aVoisinAutre">C'est un autre lieu</button></div>`;
+  $('aVoisinVoir').onclick=()=>{$('ajout').hidden=true;ficheEtab(vs.e)};
+  $('aVoisinAutre').onclick=()=>{F.dataset.voisinOk='1';box.remove();if(F.requestSubmit)F.requestSubmit();else $('aEnvoyer').click()};
+  box.scrollIntoView({block:'center'});
+}
 const erreurA=(c,m)=>{const p=$('fAjout')&&$('fAjout').querySelector(`[data-err="${c}"]`);if(p)p.textContent=m};
 $('aRetour').onclick=()=>{$('ajout').hidden=true};
 const codeLocal=()=>{const a='ABCDEFGHJKMNPQRSTUVWXYZ23456789',o=new Uint8Array(12);try{crypto.getRandomValues(o)}catch(e){for(let i=0;i<12;i++)o[i]=Math.random()*256}const c=[...o].map(x=>a[x%a.length]).join('');return c.slice(0,4)+'-'+c.slice(4,8)+'-'+c.slice(8)};
@@ -2285,11 +2314,13 @@ async function poster(route,corps,ms){
   const r=await fetch(CONNECT.lieux+route,{method:'POST',headers:{'content-type':'application/json'},body:JSON.stringify(corps),signal:delai(ms||10000)});
   const j=await r.json().catch(()=>null);return{r,j};
 }
+/* clé secrète tirée au hasard pour chaque fiche : si la réponse du serveur se perd, le renvoi est reconnu (même fiche, nouveau code) */
+const cleEnvoi=()=>{const o=new Uint8Array(16);crypto.getRandomValues(o);return [...o].map(x=>x.toString(16).padStart(2,'0')).join('')};
 async function envoyerFiche(f,piege){
-  const m={id:'L-local-'+hasardId(8),code:null,ville:VILLE,fiche:f,statut:'en_attente',envoye:Date.now(),local:true};
+  const m={id:'L-local-'+hasardId(8),code:null,ville:VILLE,fiche:f,statut:'en_attente',envoye:Date.now(),local:true,cle:cleEnvoi()};
   if(CONNECT&&!DEMO){
-    try{const {r,j}=await poster('/v1/proposer',{fiche:f,piege:piege||undefined});
-      if(r.status===201&&j&&j.id){m.id=j.id;m.code=j.code;m.statut=j.statut;delete m.local}
+    try{const {r,j}=await poster('/v1/proposer',{fiche:f,piege:piege||undefined,cle:m.cle});
+      if((r.status===201||r.status===200)&&j&&j.id){m.id=j.id;m.code=j.code;m.statut=j.statut;delete m.local;delete m.cle}
       else if(r.status===409&&j&&j.erreur&&j.erreur.code==='DOUBLON'){return{doublon:j.erreur.existant&&j.erreur.existant.id}}
       else if(r.status===400&&j&&j.erreur&&j.erreur.champs){return{erreurs:j.erreur.champs}}
       else if(j&&j.erreur&&(j.erreur.code==='FICHE_INVALIDE'||r.status===429)){return{message:j.erreur.message}}
@@ -2298,7 +2329,7 @@ async function envoyerFiche(f,piege){
   }else if(!DEMO)m.statut='a_envoyer';
   else m.code=codeLocal();
   if(m.fiche.contact&&m.statut!=='a_envoyer'){m.fiche=Object.assign({},m.fiche);delete m.fiche.contact}
-  MES.push(m);garderMes();fusion();return{m};
+  MES.push(m);garderMes();fusion();if(m.statut==='a_envoyer')planifierRenvoi(true);return{m};
 }
 async function envoyerModif(l,f){
   const m=MES.find(x=>x.id===l.id);if(!m)return{message:'Fiche introuvable sur ce téléphone.'};
@@ -2314,16 +2345,38 @@ async function envoyerModif(l,f){
 /* fiches gardées sans réseau : envoyées dès que le service répond */
 let envoiEnCours=false;
 async function envoyerEnAttente(){
-  if(!CONNECT||DEMO||envoiEnCours)return;envoiEnCours=true;
+  if(!CONNECT||DEMO||envoiEnCours)return 0;envoiEnCours=true;let n=0;
   try{for(const m of MES.filter(x=>x.statut==='a_envoyer')){
-    try{const {r,j}=await poster('/v1/proposer',{fiche:Object.assign({ville:m.ville},m.fiche)});
-      if(r.status===201&&j&&j.id){const avant=m.id;m.id=j.id;m.code=j.code;m.statut=j.statut;delete m.local;m.fiche=Object.assign({},m.fiche);delete m.fiche.contact;m.nouveauCode=true;
+    try{if(!m.cle){m.cle=cleEnvoi();garderMes()}
+      const {r,j}=await poster('/v1/proposer',{fiche:Object.assign({ville:m.ville},m.fiche),cle:m.cle});
+      if((r.status===201||r.status===200)&&j&&j.id){const avant=m.id;m.id=j.id;m.code=j.code;m.statut=j.statut;delete m.local;delete m.cle;m.fiche=Object.assign({},m.fiche);delete m.fiche.contact;m.nouveauCode=true;n++;
         const ph=await phLire(avant);if(ph.length){await phEcrire(m.id,ph);await phEcrire(avant,[])}}
       else if(j&&j.erreur&&(j.erreur.code==='FICHE_INVALIDE'||j.erreur.code==='DOUBLON')){m.statut='retire';m.erreur=j.erreur.message||'refusée'}
       else break;                                           /* service mal branché (401, 403, 404…) ou indisponible : la fiche reste, elle repartira */
     }catch(e){break}
   }}finally{envoiEnCours=false;garderMes();fusion()}
+  return n;
 }
+/* fiches et photos qui attendent : elles partent dès que le réseau revient, sinon nouveaux essais espacés (2 s, 5 s, 10 s, 30 s,
+   1 min, 2 min, puis toutes les 5 min) tant que l'appli est ouverte ; plus besoin de la rouvrir */
+const ESSAIS=[2000,5000,10000,30000,60000,120000,300000];let essaiN=0,essaiMin=0,renvoiEnCours=false;
+async function resteAEnvoyer(){
+  if(MES.some(x=>x.statut==='a_envoyer'))return true;
+  for(const m of MES.filter(x=>x.ville===VILLE&&x.code&&(x.statut==='en_attente'||x.statut==='publie')))if((await phLire(m.id)).some(p=>p.etat==='a_envoyer'))return true;
+  return false;
+}
+async function renvoyer(){
+  clearTimeout(essaiMin);essaiMin=0;
+  if(!CONNECT||DEMO||renvoiEnCours)return;
+  if(navigator.onLine===false)return;                    /* l'événement « online » relancera */
+  renvoiEnCours=true;let n=0;
+  try{n=await envoyerEnAttente();await envoyerPhotosEnAttente()}catch(e){}finally{renvoiEnCours=false}
+  if(n>0)toast(n>1?n+' fiches sont parties pour vérification.':'Votre fiche est partie pour vérification.');
+  if(await resteAEnvoyer())essaiMin=setTimeout(renvoyer,ESSAIS[Math.min(essaiN++,ESSAIS.length-1)]);else essaiN=0;
+}
+const planifierRenvoi=vite=>{if(vite)essaiN=0;if(!essaiMin&&!renvoiEnCours)essaiMin=setTimeout(renvoyer,ESSAIS[Math.min(essaiN,ESSAIS.length-1)])};
+addEventListener('online',()=>{essaiN=0;renvoyer()});
+document.addEventListener('visibilitychange',()=>{if(!document.hidden&&ref){essaiN=Math.min(essaiN,1);renvoyer()}});
 /* ---------- signalements partagés (Itina Geo Connect) : ceux de tous les conducteurs de la ville ----------
    Seuls le type et l'endroit de l'incident partent, jamais le nom, la position ou un identifiant du téléphone. */
 let sigMinuteur=0;
@@ -2368,6 +2421,14 @@ function partageDemarrer(){
   document.addEventListener('visibilitychange',()=>{if(document.hidden){if(synMin){clearTimeout(synMin);synMin=0;synchroniser()}}else{chargerSignaux();synchroPlus(1500);chargerRues()}});
   if(SYN)synchroPlus(800);
   setInterval(()=>{if(!document.hidden)synchroPlus(0)},300000);
+  /* lieux publiés par l'équipe : rechargés toutes les 5 min et au retour sur l'appli (au plus une fois toutes les 2 min) */
+  setInterval(()=>{if(!document.hidden)rafraichirLieux()},300000);
+  document.addEventListener('visibilitychange',()=>{if(!document.hidden)rafraichirLieux()});
+}
+let lieuxT=Date.now(),lieuxEnCours=false;
+async function rafraichirLieux(force){
+  if(!GL||!ref||lieuxEnCours||(!force&&Date.now()-lieuxT<120000))return;
+  lieuxEnCours=true;try{await chargerEtabs()}catch(e){}finally{lieuxEnCours=false;lieuxT=Date.now()}
 }
 
 /* ---------- mes appareils : synchronisation par code, sans compte (Itina Geo Connect) ----------
@@ -2828,7 +2889,13 @@ if(!bvVu()&&location.hash.length<2)ouvrirBienvenue(false);
 fetch('data/villes.json').then(r=>r.ok?r.json():null).then(j=>{VLIST=j&&Array.isArray(j.villes)?j.villes:null;
   if(VLIST)try{localStorage.setItem('itina-geo-publies',JSON.stringify(VLIST.filter(v=>v&&v.code).map(v=>v.code)))}catch(e){}
   menuVilles()}).catch(()=>{});
-CA.charger({base:VI.dossier}).then(r=>{
+/* première ouverture : le pourcentage du plan qui arrive (le fichier des rues est le plus lourd) */
+let progresT=0;
+const progresPlan=(n,t)=>{const now=Date.now();if(now-progresT<150&&(!t||n<t))return;progresT=now;const s=$('status');if(!s||s.hidden)return;const p=s.querySelector('.hint');if(!p)return;
+  let b=s.querySelector('.st-barre');if(!b&&t){b=document.createElement('div');b.className='st-barre';b.setAttribute('role','progressbar');b.setAttribute('aria-label','Chargement du plan');b.setAttribute('aria-valuemin','0');b.setAttribute('aria-valuemax','100');b.innerHTML='<i></i>';p.after(b)}
+  if(t){const pc=Math.min(99,Math.floor(n/t*100));p.textContent='Chargement du plan… '+pc+' %';b.firstChild.style.width=pc+'%';b.setAttribute('aria-valuenow',String(pc))}
+  else p.textContent='Chargement du plan… '+(n/1048576).toFixed(1).replace('.',',')+' Mo reçus'};
+CA.charger({base:VI.dossier,progres:progresPlan}).then(r=>{
   ref=r;window.__ref=r;
   const go=()=>{addLayers();appliquerAffichage();fondLocal();$('status').hidden=true;accueil();
     montrerCredits();
@@ -2855,7 +2922,7 @@ CA.charger({base:VI.dossier}).then(r=>{
     absent?'Ce plan n\'est pas encore sur ce site'+(DEMO?'.':' (dossier <code>'+esc(VI.dossier)+'</code>). L\'équipe le fabrique avec le <a href="studio.html'+SUFFIXE+'">studio</a>.')
       :'Pas de connexion, ou le plan n\'est pas encore gardé sur cet appareil. Réessayez une fois connecté.'+(e&&e.message?' ('+esc(e.message)+')':''),true)});
 window.__itinaGeo={REG,LIEUX,actifs,ajouterSignal,get RT(){return RT},get guide(){return guide},map,BV,get GN(){return GN_OK},get GND(){return GN_DATA},get RESEAU(){return RESEAU},bienvenue:o=>ouvrirBienvenue(!!o),get BULLES(){return BULLES.length},
-  get ETABS(){return ETABS},get MES(){return MES},get CONNECT(){return CONNECT},get SIG(){return SIG},get SYN(){return SYN},synchroniser,garderLieux,avisSignal,chargerSignaux,ficheEtab:id=>ficheEtab(etab(id)),chargerEtabs,ajouterLieu,phLire,get PHOTOS_BASE(){return PHOTOS_BASE},chargerRues,signalerRue,get RUES_OK(){return RUES_OK},get corrections(){return ref&&ref.corrections||[]}};
+  get ETABS(){return ETABS},get MES(){return MES},get CONNECT(){return CONNECT},get SIG(){return SIG},get SYN(){return SYN},synchroniser,garderLieux,avisSignal,chargerSignaux,ficheEtab:id=>ficheEtab(etab(id)),chargerEtabs,ajouterLieu,phLire,get PHOTOS_BASE(){return PHOTOS_BASE},chargerRues,signalerRue,get RUES_OK(){return RUES_OK},get corrections(){return ref&&ref.corrections||[]},renvoyer,rafraichirLieux,get BATI(){return BATI}};
 })();
 </script>
 </body>

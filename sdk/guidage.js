@@ -1131,7 +1131,7 @@ const CR_CSS = `:where(.cr){--cr-fond:#fff;--cr-tx:#0a1220;--cr-fil:rgba(10,22,4
 .cr-liste a,.cr-tout{color:inherit;text-decoration:underline;text-underline-offset:2px}
 .cr-tout{display:inline;font:inherit;font-weight:700;background:none;border:0;margin:0;padding:3px 0;cursor:pointer;white-space:nowrap}
 .cr-pied{display:flex;align-items:center}
-.cr-i{flex:none;width:44px;height:44px;margin:0;padding:0;border:0;background:none;display:grid;place-items:center;cursor:pointer;border-radius:50%}
+.cr-i{flex:none;width:48px;height:48px;margin:0;padding:0;border:0;background:none;display:grid;place-items:center;cursor:pointer;border-radius:50%}
 .cr-i span{width:28px;height:28px;border-radius:50%;display:grid;place-items:center;background:var(--cr-fond);color:var(--cr-tx);border:1px solid var(--cr-fil);box-shadow:0 2px 8px rgba(0,0,0,.22);font:italic 700 16px/1 Georgia,"Times New Roman",serif}
 .cr.ouvert .cr-i span{background:var(--cr-tx);color:var(--cr-fond);border-color:transparent}
 .cr-i:focus:not(:focus-visible),.cr-i:focus-visible{outline:none}.cr-i:focus-visible span{outline:3px solid var(--cr-ac);outline-offset:2px}
