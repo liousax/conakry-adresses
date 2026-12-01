@@ -688,6 +688,9 @@ function ouvrir(conteneur, ref, adresse, opts) {
       paint: { 'text-color': C.txt, 'text-halo-color': C.halo, 'text-halo-width': 1.8 } });
   const d0 = M.dest;
   const map = new ML.Map({ container: q('.gc-carte'), style: { version: 8, glyphs, sources, layers }, center: [d0.lng, d0.lat], zoom: 15, attributionControl: false, maxPitch: 65, pitchWithRotate: true });
+  /* crédits de la carte : complets à l'ouverture, puis un bouton (i) au-dessus du bandeau du bas (retirés avec la carte) */
+  credits(map, { lignes: typeof opts.credits === 'function' ? opts.credits : () => [['Rues', CR_OSM], ['Noms de rues', 'Itina Geo, plan provisoire']].concat(opts.fond ? [['Fond de carte', creditsEsri(false)]] : []),
+    court: () => opts.fond ? '© OpenStreetMap · Esri' : '' });
   const pinEl = document.createElement('div'); pinEl.innerHTML = '<svg class="gc-pin" viewBox="0 0 30 42" aria-hidden="true"><path d="M15 41C15 41 28 25 28 14.5A13 13 0 0 0 2 14.5C2 25 15 41 15 41z" fill="#e5383b" stroke="#fff" stroke-width="2"/><circle cx="15" cy="14.5" r="5" fill="#fff"/></svg>';
   new ML.Marker({ element: pinEl, anchor: 'bottom' }).setLngLat([(d0.porte || d0).lng, (d0.porte || d0).lat]).addTo(map);
   /* pastilles dessinées à la demande, à la résolution de l'écran */
@@ -1107,5 +1110,79 @@ function ouvrir(conteneur, ref, adresse, opts) {
   return api;
 }
 
-return { ouvrir, Moteur, preparer, destination, distanceTexte, distanceVoix, dureeTexte, versCap, pointLL, km, horsPlan, departDemo, debloquerVoix, SIGNALEMENTS, pastille, ENREG };
+/* ---------- crédits de la carte (règles d'OpenStreetMap de 2021, et d'Esri) ----------
+   À l'ouverture : les crédits complets, lisibles (12 px), avec leurs liens. Ils se replient tout seuls après 5 secondes,
+   ou dès qu'on déplace, zoome ou touche la carte ; il reste un bouton rond (i) dans le coin, et « Esri » tant que son fond
+   est affiché. Le bouton (i) les rouvre ; un nouvel appui, un appui sur la carte ou Échap les replient.
+   credits(carte, { lignes: () => [[titre, html], …], court: () => 'texte visible replié', coin: 'bottom-left',
+                    delai: 5000, attendre: false, tout: () => … })
+   attendre : la minuterie ne part qu'à l'appel de demarrer() (quand la carte devient visible).
+   Les textes viennent du code de l'appli, jamais de l'utilisateur : ils peuvent contenir des liens. */
+const LIEN = (u, t) => '<a href="' + u + '" target="_blank" rel="noopener noreferrer">' + t + '</a>';
+const CR_OSM = '© les contributeurs d’' + LIEN('https://www.openstreetmap.org/copyright', 'OpenStreetMap') + ', licence ODbL';
+const CR_ESRI = { plan: 'Esri, HERE, Garmin, (c) OpenStreetMap contributors, and the GIS user community', satellite: 'Esri, Maxar, Earthstar Geographics, and the GIS User Community' };
+const creditsEsri = sat => 'Powered by ' + LIEN('https://www.esri.com', 'Esri') + ' · ' + (sat ? CR_ESRI.satellite : CR_ESRI.plan);
+const CR_CSS = `:where(.cr){--cr-fond:#fff;--cr-tx:#0a1220;--cr-fil:rgba(10,22,40,.16);--cr-ac:#0a7a47;font-family:system-ui,-apple-system,"Segoe UI",Roboto,sans-serif}
+.cr{display:flex;flex-direction:column;align-items:flex-start;gap:4px;max-width:min(340px,calc(100vw - 92px));font-size:12px;line-height:1.45;font-weight:400;color:var(--cr-tx);pointer-events:none;-webkit-tap-highlight-color:transparent}
+.cr>*{pointer-events:auto}
+.cr-liste{display:none;background:var(--cr-fond);background:color-mix(in srgb,var(--cr-fond) 96%,transparent);border:1px solid var(--cr-fil);border-radius:12px;padding:8px 11px;box-shadow:0 4px 14px rgba(0,0,0,.18)}
+.cr.ouvert .cr-liste{display:block}
+.cr-liste p{margin:0}.cr-liste b{font-weight:700}
+.cr-liste a,.cr-tout{color:inherit;text-decoration:underline;text-underline-offset:2px}
+.cr-tout{display:inline;font:inherit;font-weight:700;background:none;border:0;margin:0;padding:3px 0;cursor:pointer;white-space:nowrap}
+.cr-pied{display:flex;align-items:center}
+.cr-i{flex:none;width:44px;height:44px;margin:0;padding:0;border:0;background:none;display:grid;place-items:center;cursor:pointer;border-radius:50%}
+.cr-i span{width:28px;height:28px;border-radius:50%;display:grid;place-items:center;background:var(--cr-fond);color:var(--cr-tx);border:1px solid var(--cr-fil);box-shadow:0 2px 8px rgba(0,0,0,.22);font:italic 700 16px/1 Georgia,"Times New Roman",serif}
+.cr.ouvert .cr-i span{background:var(--cr-tx);color:var(--cr-fond);border-color:transparent}
+.cr-i:focus:not(:focus-visible),.cr-i:focus-visible{outline:none}.cr-i:focus-visible span{outline:3px solid var(--cr-ac);outline-offset:2px}
+.cr-court{margin-left:2px;background:var(--cr-fond);background:color-mix(in srgb,var(--cr-fond) 92%,transparent);border:1px solid var(--cr-fil);border-radius:999px;padding:3px 9px;font-weight:600;white-space:nowrap;box-shadow:0 2px 8px rgba(0,0,0,.14)}
+.cr.ouvert .cr-court{display:none}
+@media (prefers-reduced-motion:no-preference){.cr.ouvert .cr-liste{animation:cr-in .18s ease-out}}
+@keyframes cr-in{from{opacity:0;transform:translateY(4px)}to{opacity:1;transform:none}}
+.gc .cr{--cr-fond:var(--gc-ui);--cr-tx:var(--gc-tx);--cr-fil:var(--gc-fil);--cr-ac:var(--gc-ac);font-family:inherit}
+.gc .maplibregl-ctrl-bottom-left{bottom:calc(var(--gc-bas,90px) + 76px)}
+@media (min-width:760px){.gc .maplibregl-ctrl-bottom-left{bottom:calc(var(--gc-bas,90px) + 88px)}}`;
+let crN = 0;
+function credits(map, o) {
+  o = o || {};
+  if (!map || typeof document === 'undefined') return null;
+  if (!document.getElementById('cr-style')) { const st = document.createElement('style'); st.id = 'cr-style'; st.textContent = CR_CSS; document.head.appendChild(st); }
+  const id = 'cr-' + (++crN), delai = o.delai == null ? 5000 : +o.delai;
+  const el = document.createElement('div'); el.className = 'maplibregl-ctrl cr ouvert' + (o.classe ? ' ' + o.classe : '');
+  el.innerHTML = '<div class="cr-liste" id="' + id + '" role="region" aria-label="Crédits de la carte"></div><div class="cr-pied"><button type="button" class="cr-i" aria-controls="' + id + '" aria-expanded="true" aria-label="Afficher les crédits de la carte"><span aria-hidden="true">i</span></button><span class="cr-court" hidden></span></div>';
+  const liste = el.querySelector('.cr-liste'), bt = el.querySelector('.cr-i'), court = el.querySelector('.cr-court');
+  let ouvert = true, lance = false, t = null, vu = '', vuC = null;
+  const poser = v => { ouvert = v; el.classList.toggle('ouvert', v); bt.setAttribute('aria-expanded', v ? 'true' : 'false'); };
+  const replier = () => { clearTimeout(t); t = null; lance = true; if (!ouvert) return; const dedans = el.contains(document.activeElement); poser(false); if (dedans) try { bt.focus(); } catch (x) { } };
+  const maj = () => {
+    let l = []; try { l = (o.lignes && o.lignes()) || []; } catch (x) { }
+    /* un seul paragraphe, les sources séparées par « · » : complet mais peu haut, la carte reste visible dessous */
+    const h = '<p>' + l.map(x => '<span class="cr-s"><b>' + x[0] + '</b>&nbsp;: ' + x[1] + '</span>').join('<span aria-hidden="true">&nbsp;· </span>') + (o.tout ? ' <button type="button" class="cr-tout">Tous les crédits</button>' : '') + '</p>';
+    if (h !== vu) {
+      vu = h; liste.innerHTML = h;
+      liste.querySelectorAll('a').forEach(a => { a.target = '_blank'; a.rel = 'noopener noreferrer'; });
+      const b = liste.querySelector('.cr-tout'); if (b) b.onclick = () => { replier(); o.tout(); };
+    }
+    let c = ''; try { c = (o.court && o.court()) || ''; } catch (x) { }
+    if (c !== vuC) { vuC = c; court.textContent = c; court.hidden = !c; }
+  };
+  const ouvrir = () => { clearTimeout(t); t = null; lance = true; maj(); poser(true); };
+  const demarrer = () => { if (!lance && !t && ouvert) t = setTimeout(replier, delai); };
+  bt.addEventListener('click', e => { e.preventDefault(); if (ouvert) replier(); else ouvrir(); });
+  /* un appui sur les crédits ne doit ni bouger la carte ni la toucher */
+  ['click', 'dblclick', 'mousedown', 'pointerdown', 'touchstart', 'wheel', 'contextmenu'].forEach(n => el.addEventListener(n, e => e.stopPropagation(), { passive: true }));
+  const bouge = e => { if (e && e.originalEvent) replier(); };              /* un geste de la personne (la molette passe par « wheel »), pas un recentrage de l'appli */
+  const clavier = e => { if (e.key !== 'Escape' || !ouvert || !(lance || t)) return; const dedans = el.contains(document.activeElement); replier(); if (dedans) e.stopPropagation(); };
+  map.on('movestart', bouge); map.on('mousedown', replier); map.on('touchstart', replier); map.on('wheel', replier); map.on('styledata', maj);
+  document.addEventListener('keydown', clavier, true);
+  const fin = () => { clearTimeout(t); t = null; document.removeEventListener('keydown', clavier, true); try { map.off('movestart', bouge); map.off('mousedown', replier); map.off('touchstart', replier); map.off('wheel', replier); map.off('styledata', maj); } catch (x) { } };
+  const ctrl = { onAdd: () => el, onRemove: () => { fin(); el.remove(); } };
+  map.addControl(ctrl, o.coin || 'bottom-left');
+  maj();
+  if (!o.attendre) demarrer();
+  return { el, maj, ouvrir, replier, demarrer, retirer: () => { try { map.removeControl(ctrl); } catch (x) { fin(); el.remove(); } }, get ouvert() { return ouvert; } };
+}
+credits.lien = LIEN; credits.OSM = CR_OSM; credits.ESRI = CR_ESRI; credits.esri = creditsEsri;
+
+return { ouvrir, Moteur, preparer, destination, distanceTexte, distanceVoix, dureeTexte, versCap, pointLL, km, horsPlan, departDemo, debloquerVoix, SIGNALEMENTS, pastille, ENREG, credits };
 }));
