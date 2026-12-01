@@ -2,7 +2,7 @@
 <html lang="fr">
 <head>
 <meta charset="utf-8">
-<meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' 'sha256-NFKYXczPNvutUIV6wnnQyfD9SWZj7FU3vL9uxPOGpcQ=' 'sha256-7seVzATmlXDx0hedXm3exp3O9UQIOOftXboUlX9M0lY='; style-src 'self' 'unsafe-inline' https://fonts.googleapis.com; font-src 'self' https://fonts.gstatic.com; img-src 'self' data: blob: https://server.arcgisonline.com https://*.supabase.co; connect-src 'self' https://server.arcgisonline.com https://*.supabase.co; worker-src 'self' blob:; child-src blob:; object-src 'none'; base-uri 'none'; form-action 'none'">
+<meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' 'sha256-NFKYXczPNvutUIV6wnnQyfD9SWZj7FU3vL9uxPOGpcQ=' 'sha256-wCqniNpwfYtNEbr8YtJCIKCkVpiyhuTkyZxGe93qT5U='; style-src 'self' 'unsafe-inline' https://fonts.googleapis.com; font-src 'self' https://fonts.gstatic.com; img-src 'self' data: blob: https://server.arcgisonline.com https://*.supabase.co; connect-src 'self' https://server.arcgisonline.com https://*.supabase.co; worker-src 'self' blob:; child-src blob:; object-src 'none'; base-uri 'none'; form-action 'none'">
 <meta name="referrer" content="strict-origin-when-cross-origin">
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
 <meta name="theme-color" content="#12a05c">
@@ -75,7 +75,7 @@ button{font-family:inherit}
 .signaler svg{width:34px;height:34px;fill:none;stroke:currentColor;stroke-width:2.4;stroke-linejoin:round;stroke-linecap:round}
 /* petits écrans (iPhone SE…) : colonne de boutons resserrée, pour ne pas passer sous le bouton jaune « Signaler » */
 @media (max-width:899px) and (max-height:700px){.fabs{top:calc(env(safe-area-inset-top,0px) + 72px);gap:6px}.fab{width:42px;height:42px}.fab-zoom .fab{font-size:24px}
-  .signaler{width:52px;height:52px;border-radius:17px}.signaler svg{width:28px;height:28px}}
+  .signaler{width:52px;height:52px;border-radius:17px}.signaler svg{width:28px;height:28px}#map .maplibregl-ctrl-top-left{top:calc(env(safe-area-inset-top,0px) + 62px)}}
 @media (max-width:899px) and (max-height:520px){.signaler{right:calc(max(12px,env(safe-area-inset-right,0px)) + 54px)}}
 /* feuille du bas (à gauche sur ordinateur) */
 .feuille{position:fixed;z-index:18;left:0;right:0;bottom:0;max-height:min(40vh,560px);overflow:auto;overscroll-behavior:contain;background:var(--panel);color:var(--fg);border-radius:24px 24px 0 0;box-shadow:0 -6px 28px rgba(0,0,0,.2);padding:0 18px calc(18px + env(safe-area-inset-bottom,0px));transition:max-height .25s}
@@ -230,8 +230,10 @@ details.commune summary small{color:var(--muted);font-weight:600}
 .ici{position:fixed;z-index:16;left:50%;transform:translateX(-50%);bottom:calc(var(--feuille,160px) + 18px);max-width:min(56vw,420px);padding:10px 18px;border-radius:999px;background:#0b0f14;color:#fff;font:800 16px/1.2 var(--font);text-align:center;box-shadow:var(--ombre);white-space:nowrap;overflow:hidden;text-overflow:ellipsis;pointer-events:none}
 .vit{position:fixed;z-index:16;left:max(14px,env(safe-area-inset-left,0px));bottom:calc(var(--feuille,160px) + 14px);width:62px;height:62px;border-radius:50%;background:var(--panel);color:var(--fg);box-shadow:var(--ombre);display:grid;align-content:center;justify-items:center;line-height:1;pointer-events:none}
 .vit b{font:800 23px var(--font);font-variant-numeric:tabular-nums}.vit small{font:600 10px var(--font);color:var(--muted);margin-top:2px}
-body.avec-ici .maplibregl-ctrl-bottom-left{bottom:calc(var(--feuille,160px) + 52px)}
 body.avec-vit .maplibregl-ctrl-bottom-left{bottom:calc(var(--feuille,160px) + 84px)}
+/* crédits de la carte : en haut à gauche, sous la recherche, à la hauteur des boutons de droite ; sous les bandeaux du haut quand il y en a */
+.maplibregl-ctrl-top-left{top:calc(env(safe-area-inset-top,0px) + 70px);left:calc(env(safe-area-inset-left,0px) - 6px)}
+body:has(#filtreCat:not([hidden])) .maplibregl-ctrl-top-left,body:has(#maj:not([hidden])) .maplibregl-ctrl-top-left,body:has(#pick:not([hidden])) .maplibregl-ctrl-top-left{top:calc(env(safe-area-inset-top,0px) + 136px)}
 .cr{--cr-fond:var(--panel);--cr-tx:var(--fg);--cr-fil:var(--fil);--cr-ac:var(--vif);font-family:var(--font)}
 .cr-page{margin:0;padding:0;list-style:none;display:grid;gap:8px;font-size:14px;line-height:1.45}.cr-page b{font-weight:700}.cr-page a{color:inherit}
 .cr-h{margin:4px 0 0;font:700 15px var(--font)}
@@ -498,7 +500,7 @@ body:has(.gc) .toast{top:calc(env(safe-area-inset-top,0px) + var(--gc-haut,96px)
   #param.panneau{left:auto;right:0}
   .menu-villes{right:auto;left:300px}
   .maplibregl-ctrl-bottom-right{bottom:96px}.maplibregl-ctrl-bottom-left{bottom:4px;left:432px}
-  .ici{bottom:24px;left:calc(50% + 216px)}.vit{display:none}body.avec-vit .maplibregl-ctrl-bottom-left{bottom:4px}body.avec-ici .maplibregl-ctrl-bottom-left{bottom:62px}
+  .ici{bottom:24px;left:calc(50% + 216px)}.vit{display:none}body.avec-vit .maplibregl-ctrl-bottom-left{bottom:4px}.maplibregl-ctrl-top-left,body:has(#filtreCat:not([hidden])) .maplibregl-ctrl-top-left,body:has(#maj:not([hidden])) .maplibregl-ctrl-top-left,body:has(#pick:not([hidden])) .maplibregl-ctrl-top-left{top:8px;left:424px}
   .modal{align-items:center}.m-boite{border-radius:26px}
 }
 </style>
@@ -742,7 +744,7 @@ const map=(()=>{try{return new maplibregl.Map({container:'map',attributionContro
   locale:{'NavigationControl.ZoomIn':'Zoomer','NavigationControl.ZoomOut':'Dézoomer','NavigationControl.ResetBearing':'Remettre le nord en haut','AttributionControl.ToggleAttribution':'Sources','Popup.Close':'Fermer'}})}catch(e){return null}})();
 if(!map){erreurDemarrage('La carte ne peut pas s\'afficher ici','Ce navigateur ne peut pas dessiner la carte : WebGL y est indisponible ou désactivé. Essayez Chrome, Safari ou Edge à jour, activez l\'accélération matérielle dans ses réglages, ou ouvrez Itina Geo sur un autre appareil.');return}
 /* crédits de la carte (règles OpenStreetMap de 2021, et d'Esri) : complets et lisibles à l'ouverture, ils se replient après 5 s
-   ou dès qu'on déplace, zoome ou touche la carte ; il reste le bouton (i) en bas à gauche, et « Esri » tant que son fond est là.
+   ou dès qu'on déplace, zoome ou touche la carte ; il reste le bouton (i) en haut à gauche, sous la recherche, et « Esri » tant que son fond est là.
    La minuterie ne part qu'une fois la carte visible : après le chargement et la présentation. */
 const CR=window.GuidageConakry&&GuidageConakry.credits;
 const lignesCredits=()=>{let bat=false;try{bat=!!BATI.index}catch(e){}
@@ -750,7 +752,7 @@ const lignesCredits=()=>{let bat=false;try{bat=!!BATI.index}catch(e){}
     .concat(bat?[['Bâtiments',CR.lien('https://sites.research.google/open-buildings/','Google Open Buildings')+', '+CR.lien('https://creativecommons.org/licenses/by/4.0/deed.fr','CC BY 4.0')]]:[])
     .concat([['Limites des communes',CR.lien('https://www.geoboundaries.org','geoBoundaries')+' (PAM, OCHA), '+CR.lien('https://creativecommons.org/licenses/by/3.0/igo/deed.fr','CC BY 3.0 IGO')]])
     .concat(SANS_FOND?[]:[['Fond de carte',CR.esri(!!REG.sat)]])};
-const CREDITS=CR?CR(map,{lignes:lignesCredits,court:()=>SANS_FOND?'':'© OpenStreetMap · Esri',attendre:true,tout:()=>ouvrirParam('apropos')})
+const CREDITS=CR?CR(map,{lignes:lignesCredits,court:()=>SANS_FOND?'':'© OpenStreetMap · Esri',attendre:true,coin:'top-left',tout:()=>ouvrirParam('apropos')})
   :(map.addControl(new maplibregl.AttributionControl({compact:true,customAttribution:'Rues © <a href="https://www.openstreetmap.org/copyright" target="_blank" rel="noopener noreferrer">OpenStreetMap</a> · plan provisoire'}),'bottom-left'),null);
 const montrerCredits=()=>{if(CREDITS&&$('status').hidden&&!BV.ouvert)CREDITS.demarrer()};
 /* page « À propos et crédits » (Réglages) : toutes les sources et leurs licences */
@@ -2605,7 +2607,7 @@ function vitesseMoi(p){
 function majIci(){
   const accueilVu=feuille.dataset.vue==='accueil'&&!guide,frais=mePos&&Date.now()-mePosT<120000;
   let rue='';if(frais&&accueilVu&&ref){const a=ref.adresse(mePos.lat,mePos.lng);if(a&&a.voie&&!(a.distanceRue>60))rue=a.voie.nom}
-  $('ici').textContent=rue;$('ici').hidden=!rue;document.body.classList.toggle('avec-ici',!!rue);
+  $('ici').textContent=rue;$('ici').hidden=!rue;
   const vitVue=!!(frais&&accueilVu&&SUIVI.id!=null);$('vit').hidden=!vitVue;document.body.classList.toggle('avec-vit',vitVue);
 }
 function suivreMoi(){

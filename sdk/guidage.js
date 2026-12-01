@@ -688,9 +688,9 @@ function ouvrir(conteneur, ref, adresse, opts) {
       paint: { 'text-color': C.txt, 'text-halo-color': C.halo, 'text-halo-width': 1.8 } });
   const d0 = M.dest;
   const map = new ML.Map({ container: q('.gc-carte'), style: { version: 8, glyphs, sources, layers }, center: [d0.lng, d0.lat], zoom: 15, attributionControl: false, maxPitch: 65, pitchWithRotate: true });
-  /* crédits de la carte : complets à l'ouverture, puis un bouton (i) au-dessus du bandeau du bas (retirés avec la carte) */
+  /* crédits de la carte : complets à l'ouverture, puis un bouton (i) en haut à gauche, sous le bandeau de la manœuvre (retirés avec la carte) */
   credits(map, { lignes: typeof opts.credits === 'function' ? opts.credits : () => [['Rues', CR_OSM], ['Noms de rues', 'Itina Geo, plan provisoire']].concat(opts.fond ? [['Fond de carte', creditsEsri(false)]] : []),
-    court: () => opts.fond ? '© OpenStreetMap · Esri' : '' });
+    court: () => opts.fond ? '© OpenStreetMap · Esri' : '', coin: 'top-left' });
   const pinEl = document.createElement('div'); pinEl.innerHTML = '<svg class="gc-pin" viewBox="0 0 30 42" aria-hidden="true"><path d="M15 41C15 41 28 25 28 14.5A13 13 0 0 0 2 14.5C2 25 15 41 15 41z" fill="#e5383b" stroke="#fff" stroke-width="2"/><circle cx="15" cy="14.5" r="5" fill="#fff"/></svg>';
   new ML.Marker({ element: pinEl, anchor: 'bottom' }).setLngLat([(d0.porte || d0).lng, (d0.porte || d0).lat]).addTo(map);
   /* pastilles dessinées à la demande, à la résolution de l'écran */
@@ -1125,7 +1125,7 @@ const creditsEsri = sat => 'Powered by ' + LIEN('https://www.esri.com', 'Esri') 
 const CR_CSS = `:where(.cr){--cr-fond:#fff;--cr-tx:#0a1220;--cr-fil:rgba(10,22,40,.16);--cr-ac:#0a7a47;font-family:system-ui,-apple-system,"Segoe UI",Roboto,sans-serif}
 .cr{display:flex;flex-direction:column;align-items:flex-start;gap:4px;max-width:min(340px,calc(100vw - 92px));font-size:12px;line-height:1.45;font-weight:400;color:var(--cr-tx);pointer-events:none;-webkit-tap-highlight-color:transparent}
 .cr>*{pointer-events:auto}
-.cr-liste{display:none;background:var(--cr-fond);background:color-mix(in srgb,var(--cr-fond) 96%,transparent);border:1px solid var(--cr-fil);border-radius:12px;padding:8px 11px;box-shadow:0 4px 14px rgba(0,0,0,.18)}
+.cr-liste{display:none;margin-left:8px;background:var(--cr-fond);background:color-mix(in srgb,var(--cr-fond) 96%,transparent);border:1px solid var(--cr-fil);border-radius:12px;padding:8px 11px;box-shadow:0 4px 14px rgba(0,0,0,.18)}
 .cr.ouvert .cr-liste{display:block}
 .cr-liste p{margin:0}.cr-liste b{font-weight:700}
 .cr-liste a,.cr-tout{color:inherit;text-decoration:underline;text-underline-offset:2px}
@@ -1137,18 +1137,20 @@ const CR_CSS = `:where(.cr){--cr-fond:#fff;--cr-tx:#0a1220;--cr-fil:rgba(10,22,4
 .cr-i:focus:not(:focus-visible),.cr-i:focus-visible{outline:none}.cr-i:focus-visible span{outline:3px solid var(--cr-ac);outline-offset:2px}
 .cr-court{margin-left:2px;background:var(--cr-fond);background:color-mix(in srgb,var(--cr-fond) 92%,transparent);border:1px solid var(--cr-fil);border-radius:999px;padding:3px 9px;font-weight:600;white-space:nowrap;box-shadow:0 2px 8px rgba(0,0,0,.14)}
 .cr.ouvert .cr-court{display:none}
-@media (prefers-reduced-motion:no-preference){.cr.ouvert .cr-liste{animation:cr-in .18s ease-out}}
+.cr.cr-haut{flex-direction:column-reverse}
+@media (prefers-reduced-motion:no-preference){.cr.ouvert .cr-liste{animation:cr-in .18s ease-out}.cr.cr-haut.ouvert .cr-liste{animation-name:cr-in-haut}}
 @keyframes cr-in{from{opacity:0;transform:translateY(4px)}to{opacity:1;transform:none}}
+@keyframes cr-in-haut{from{opacity:0;transform:translateY(-4px)}to{opacity:1;transform:none}}
 .gc .cr{--cr-fond:var(--gc-ui);--cr-tx:var(--gc-tx);--cr-fil:var(--gc-fil);--cr-ac:var(--gc-ac);font-family:inherit}
-.gc .maplibregl-ctrl-bottom-left{bottom:calc(var(--gc-bas,90px) + 76px)}
-@media (min-width:760px){.gc .maplibregl-ctrl-bottom-left{bottom:calc(var(--gc-bas,90px) + 88px)}}`;
+.gc .maplibregl-ctrl-top-left{top:calc(env(safe-area-inset-top,0px) + 10px + var(--gc-haut,96px))}`;
 let crN = 0;
 function credits(map, o) {
   o = o || {};
   if (!map || typeof document === 'undefined') return null;
   if (!document.getElementById('cr-style')) { const st = document.createElement('style'); st.id = 'cr-style'; st.textContent = CR_CSS; document.head.appendChild(st); }
   const id = 'cr-' + (++crN), delai = o.delai == null ? 5000 : +o.delai;
-  const el = document.createElement('div'); el.className = 'maplibregl-ctrl cr ouvert' + (o.classe ? ' ' + o.classe : '');
+  const coin = o.coin || 'bottom-left';
+  const el = document.createElement('div'); el.className = 'maplibregl-ctrl cr ouvert' + (/^top/.test(coin) ? ' cr-haut' : '') + (o.classe ? ' ' + o.classe : '');
   el.innerHTML = '<div class="cr-liste" id="' + id + '" role="region" aria-label="Crédits de la carte"></div><div class="cr-pied"><button type="button" class="cr-i" aria-controls="' + id + '" aria-expanded="true" aria-label="Afficher les crédits de la carte"><span aria-hidden="true">i</span></button><span class="cr-court" hidden></span></div>';
   const liste = el.querySelector('.cr-liste'), bt = el.querySelector('.cr-i'), court = el.querySelector('.cr-court');
   let ouvert = true, lance = false, t = null, vu = '', vuC = null;
@@ -1177,7 +1179,7 @@ function credits(map, o) {
   document.addEventListener('keydown', clavier, true);
   const fin = () => { clearTimeout(t); t = null; document.removeEventListener('keydown', clavier, true); try { map.off('movestart', bouge); map.off('mousedown', replier); map.off('touchstart', replier); map.off('wheel', replier); map.off('styledata', maj); } catch (x) { } };
   const ctrl = { onAdd: () => el, onRemove: () => { fin(); el.remove(); } };
-  map.addControl(ctrl, o.coin || 'bottom-left');
+  map.addControl(ctrl, coin);
   maj();
   if (!o.attendre) demarrer();
   return { el, maj, ouvrir, replier, demarrer, retirer: () => { try { map.removeControl(ctrl); } catch (x) { fin(); el.remove(); } }, get ouvert() { return ouvert; } };
