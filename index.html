@@ -2,7 +2,7 @@
 <html lang="fr">
 <head>
 <meta charset="utf-8">
-<meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' 'sha256-NFKYXczPNvutUIV6wnnQyfD9SWZj7FU3vL9uxPOGpcQ=' 'sha256-liTMGwAvfW3nbrlVgSDeiDW9DY9Zi/WI9aEPTwQMCCw='; style-src 'self' 'unsafe-inline' https://fonts.googleapis.com; font-src 'self' https://fonts.gstatic.com; img-src 'self' data: blob: https://server.arcgisonline.com https://*.supabase.co; connect-src 'self' https://server.arcgisonline.com https://*.supabase.co; worker-src 'self' blob:; child-src blob:; object-src 'none'; base-uri 'none'; form-action 'none'">
+<meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' 'sha256-NFKYXczPNvutUIV6wnnQyfD9SWZj7FU3vL9uxPOGpcQ=' 'sha256-OtDPN+Pg/UKYSyzOBfy0mwIcRMkOoLp12r5K/Muko/M='; style-src 'self' 'unsafe-inline' https://fonts.googleapis.com; font-src 'self' https://fonts.gstatic.com; img-src 'self' data: blob: https://server.arcgisonline.com https://*.supabase.co; connect-src 'self' https://server.arcgisonline.com https://*.supabase.co; worker-src 'self' blob:; child-src blob:; object-src 'none'; base-uri 'none'; form-action 'none'">
 <meta name="referrer" content="strict-origin-when-cross-origin">
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
 <meta name="theme-color" content="#12a05c">
@@ -230,7 +230,11 @@ details.commune summary small{color:var(--muted);font-weight:600}
 .ici{position:fixed;z-index:16;left:50%;transform:translateX(-50%);bottom:calc(var(--feuille,160px) + 18px);max-width:min(56vw,420px);padding:10px 18px;border-radius:999px;background:#0b0f14;color:#fff;font:800 16px/1.2 var(--font);text-align:center;box-shadow:var(--ombre);white-space:nowrap;overflow:hidden;text-overflow:ellipsis;pointer-events:none}
 .vit{position:fixed;z-index:16;left:max(14px,env(safe-area-inset-left,0px));bottom:calc(var(--feuille,160px) + 14px);width:62px;height:62px;border-radius:50%;background:var(--panel);color:var(--fg);box-shadow:var(--ombre);display:grid;align-content:center;justify-items:center;line-height:1;pointer-events:none}
 .vit b{font:800 23px var(--font);font-variant-numeric:tabular-nums}.vit small{font:600 10px var(--font);color:var(--muted);margin-top:2px}
+body.avec-ici .maplibregl-ctrl-bottom-left{bottom:calc(var(--feuille,160px) + 52px)}
 body.avec-vit .maplibregl-ctrl-bottom-left{bottom:calc(var(--feuille,160px) + 84px)}
+.cr{--cr-fond:var(--panel);--cr-tx:var(--fg);--cr-fil:var(--fil);--cr-ac:var(--vif);font-family:var(--font)}
+.cr-page{margin:0;padding:0;list-style:none;display:grid;gap:8px;font-size:14px;line-height:1.45}.cr-page b{font-weight:700}.cr-page a{color:inherit}
+.cr-h{margin:4px 0 0;font:700 15px var(--font)}
 
 .maplibregl-ctrl-attrib,.maplibregl-ctrl-attrib.maplibregl-compact{background:color-mix(in srgb,var(--panel) 85%,transparent);color:var(--fg)}.maplibregl-ctrl-attrib a{color:var(--fg)}
 .maplibregl-ctrl-group{background:var(--panel)}.maplibregl-ctrl-group button .maplibregl-ctrl-icon{filter:var(--icones,none)}
@@ -494,7 +498,7 @@ body:has(.gc) .toast{top:calc(env(safe-area-inset-top,0px) + var(--gc-haut,96px)
   #param.panneau{left:auto;right:0}
   .menu-villes{right:auto;left:300px}
   .maplibregl-ctrl-bottom-right{bottom:96px}.maplibregl-ctrl-bottom-left{bottom:4px;left:432px}
-  .ici{bottom:24px;left:calc(50% + 216px)}.vit{display:none}body.avec-vit .maplibregl-ctrl-bottom-left{bottom:4px}
+  .ici{bottom:24px;left:calc(50% + 216px)}.vit{display:none}body.avec-vit .maplibregl-ctrl-bottom-left{bottom:4px}body.avec-ici .maplibregl-ctrl-bottom-left{bottom:62px}
   .modal{align-items:center}.m-boite{border-radius:26px}
 }
 </style>
@@ -737,9 +741,26 @@ const map=(()=>{try{return new maplibregl.Map({container:'map',attributionContro
   center:vue?[vue.lng,vue.lat]:[-13.62,9.60],zoom:vue?vue.z:11,bearing:vue?vue.b:0,pitch:vue?vue.p:0,
   locale:{'NavigationControl.ZoomIn':'Zoomer','NavigationControl.ZoomOut':'Dézoomer','NavigationControl.ResetBearing':'Remettre le nord en haut','AttributionControl.ToggleAttribution':'Sources','Popup.Close':'Fermer'}})}catch(e){return null}})();
 if(!map){erreurDemarrage('La carte ne peut pas s\'afficher ici','Ce navigateur ne peut pas dessiner la carte : WebGL y est indisponible ou désactivé. Essayez Chrome, Safari ou Edge à jour, activez l\'accélération matérielle dans ses réglages, ou ouvrez Itina Geo sur un autre appareil.');return}
-map.addControl(new maplibregl.AttributionControl({compact:true,customAttribution:'Rues © <a href="https://www.openstreetmap.org/copyright" target="_blank" rel="noopener noreferrer">OpenStreetMap</a> · plan provisoire'}),'bottom-left');
-/* sur téléphone, les sources se replient en un petit bouton (i), comme après un premier glissement de la carte */
-const replierSources=()=>{if(tel())document.querySelectorAll('.maplibregl-ctrl-attrib.maplibregl-compact-show').forEach(a=>a.classList.remove('maplibregl-compact-show'))};
+/* crédits de la carte (règles OpenStreetMap de 2021, et d'Esri) : complets et lisibles à l'ouverture, ils se replient après 5 s
+   ou dès qu'on déplace, zoome ou touche la carte ; il reste le bouton (i) en bas à gauche, et « Esri » tant que son fond est là.
+   La minuterie ne part qu'une fois la carte visible : après le chargement et la présentation. */
+const CR=window.GuidageConakry&&GuidageConakry.credits;
+const lignesCredits=()=>{let bat=false;try{bat=!!BATI.index}catch(e){}
+  return [['Rues',CR.OSM],['Noms de rues','Itina Geo, plan provisoire']]
+    .concat(bat?[['Bâtiments',CR.lien('https://sites.research.google/open-buildings/','Google Open Buildings')+', '+CR.lien('https://creativecommons.org/licenses/by/4.0/deed.fr','CC BY 4.0')]]:[])
+    .concat([['Limites des communes',CR.lien('https://www.geoboundaries.org','geoBoundaries')+' (PAM, OCHA), '+CR.lien('https://creativecommons.org/licenses/by/3.0/igo/deed.fr','CC BY 3.0 IGO')]])
+    .concat(SANS_FOND?[]:[['Fond de carte',CR.esri(!!REG.sat)]])};
+const CREDITS=CR?CR(map,{lignes:lignesCredits,court:()=>SANS_FOND?'':'© OpenStreetMap · Esri',attendre:true,tout:()=>ouvrirParam('apropos')})
+  :(map.addControl(new maplibregl.AttributionControl({compact:true,customAttribution:'Rues © <a href="https://www.openstreetmap.org/copyright" target="_blank" rel="noopener noreferrer">OpenStreetMap</a> · plan provisoire'}),'bottom-left'),null);
+const montrerCredits=()=>{if(CREDITS&&$('status').hidden&&!BV.ouvert)CREDITS.demarrer()};
+/* page « À propos et crédits » (Réglages) : toutes les sources et leurs licences */
+const pageCredits=()=>{if(!CR)return'<p class="hint" style="margin:0">Rues © contributeurs OpenStreetMap (ODbL).</p>';const L=CR.lien;return `<ul class="cr-page">
+<li><b>Rues</b> : © les contributeurs d’${L('https://www.openstreetmap.org/copyright','OpenStreetMap')}, licence ${L('https://opendatacommons.org/licenses/odbl/','ODbL')}. Les itinéraires sont calculés sur votre appareil par Itina Geo, à partir de ces rues.</li>
+<li><b>Noms de rues</b> : Itina Geo, plan provisoire. Les noms proposés restent des propositions : nommer les rues revient aux communes et à l’État.</li>
+<li><b>Bâtiments</b> : ${L('https://sites.research.google/open-buildings/','Google Open Buildings')} v3 (images de 2023), licence ${L('https://creativecommons.org/licenses/by/4.0/deed.fr','CC BY 4.0')}. Données modifiées : bâtiments de confiance 0,7 ou plus, à moins de 250 m d’une rue, contours arrondis à environ 1 m.</li>
+<li><b>Limites des communes</b> : ${L('https://www.geoboundaries.org','geoBoundaries')}, d’après le PAM et OCHA (2023), licence ${L('https://creativecommons.org/licenses/by/3.0/igo/deed.fr','CC BY 3.0 IGO')}.</li>
+<li><b>Fond de carte</b> : Powered by ${L('https://www.esri.com','Esri')}. Plan : ${CR.ESRI.plan}. Satellite : ${CR.ESRI.satellite}.</li>
+<li><b>Logiciels</b> : ${L('https://maplibre.org','MapLibre GL JS')} (licence BSD-3), qrcode-generator (licence MIT). Polices : Saira et Noto Sans (licence SIL OFL).</li></ul>`};
 map.addControl(new maplibregl.NavigationControl({visualizePitch:true,showZoom:false}),'bottom-right');
 $('fabPlus').onclick=()=>map.zoomIn({duration:250});$('fabMoins').onclick=()=>map.zoomOut({duration:250});
 const majZoom=()=>{const zz=map.getZoom();$('fabPlus').disabled=zz>=map.getMaxZoom()-.01;$('fabMoins').disabled=zz<=map.getMinZoom()+.01};map.on('zoom',majZoom);majZoom();
@@ -1718,8 +1739,8 @@ function rendreParam(ouvert){
       ${appli?'<p class="hint" style="margin:0">Vous utilisez l\'appli Itina Geo.</p>':installer?'<button type="button" class="bt vert" id="pInstaller">Installer l\'appli Itina Geo</button>':ios?'<p class="hint" style="margin:0">Pour l\'installer sur iPhone : bouton Partager de Safari, puis « Sur l\'écran d\'accueil ».</p>':'<p class="hint" style="margin:0">Pour l\'installer : menu du navigateur, puis « Installer l\'application » ou « Ajouter à l\'écran d\'accueil ».</p>'}`,ouvert)+
     ((VLIST||[]).filter(v=>v&&aVille(v.code)).length>1?reglage('ville','#0d9488',I.ville,'Ville',`<ul class="liste">${VLIST.filter(v=>v&&aVille(v.code)).map(v=>`<li><a class="ligne" style="text-decoration:none" href="${lienVille(v.code)}"><span class="tx"><b>${esc(VILLES[v.code].nom)}</b></span>${v.code===VILLE?'<span class="km">ouverte</span>':''}</a></li>`).join('')}</ul>`,ouvert):'')+
     reglage('aide','#0ea5e9',I.aide,'Aide',`<button type="button" class="bt" id="pBienvenue" style="flex:none;min-height:44px">Revoir la présentation</button><p class="hint" style="margin:0">Les écrans d'accueil : position, moyen de transport et découverte d'Itina Geo.</p>`,ouvert)+
-    reglage('apropos','#64748b',I.info,'À propos',`<p style="margin:0">${ref?esc(ref.info.nom):'Itina Geo'} : plan d'adressage provisoire, non officiel. ${ref&&ref.info.avertissement?esc(ref.info.avertissement):''}</p>
-      <p class="hint" style="margin:0">Rues © contributeurs OpenStreetMap (ODbL). Les noms proposés restent des propositions : nommer les rues revient aux communes et à l'État.</p>
+    reglage('apropos','#64748b',I.info,'À propos et crédits',`<p style="margin:0">${ref?esc(ref.info.nom):'Itina Geo'} : plan d'adressage provisoire, non officiel. ${ref&&ref.info.avertissement?esc(ref.info.avertissement):''}</p>
+      <h4 class="cr-h">Crédits de la carte</h4>${pageCredits()}
       ${DEMO?'':`<div class="pied" style="margin:0"><a href="developpeurs.html${SUFFIXE}">Pour les applis</a><a href="choisir.html${SUFFIXE}">Choisir une adresse</a><a href="studio.html${SUFFIXE}">Comment modifier la carte</a><a href="gestion-lieux.html${SUFFIXE}">Gestion des lieux (équipe)</a></div>`}`,ouvert)+
     `<p class="p-version">Itina Geo · ${esc(VI.nom)}${ref&&ref.info.version?' · plan '+esc(ref.info.version):''}</p>`;
   const P=$('pCorps');
@@ -2584,7 +2605,7 @@ function vitesseMoi(p){
 function majIci(){
   const accueilVu=feuille.dataset.vue==='accueil'&&!guide,frais=mePos&&Date.now()-mePosT<120000;
   let rue='';if(frais&&accueilVu&&ref){const a=ref.adresse(mePos.lat,mePos.lng);if(a&&a.voie&&!(a.distanceRue>60))rue=a.voie.nom}
-  $('ici').textContent=rue;$('ici').hidden=!rue;
+  $('ici').textContent=rue;$('ici').hidden=!rue;document.body.classList.toggle('avec-ici',!!rue);
   const vitVue=!!(frais&&accueilVu&&SUIVI.id!=null);$('vit').hidden=!vitVue;document.body.classList.toggle('avec-vit',vitVue);
 }
 function suivreMoi(){
@@ -2796,6 +2817,7 @@ function finirBienvenue(){
   BV.ouvert=false;const f=BV.apres;BV.apres=null;
   if(f&&!BV.plusTard)f();
   else if(BV.revoir&&ref&&SUIVI.id==null&&!guide&&!BV.plusTard)suivreMoi();
+  montrerCredits();
 }
 
 /* ---------- démarrage ---------- */
@@ -2807,7 +2829,7 @@ fetch('data/villes.json').then(r=>r.ok?r.json():null).then(j=>{VLIST=j&&Array.is
 CA.charger({base:VI.dossier}).then(r=>{
   ref=r;window.__ref=r;
   const go=()=>{addLayers();appliquerAffichage();fondLocal();$('status').hidden=true;accueil();
-    replierSources();
+    montrerCredits();
     const cible=openHash(),moi0=cible?null:lireMoi();
     /* dernière position connue dans ce plan, ou hors de tout plan : la carte s'ouvre dessus, au niveau de la rue */
     if(moi0&&(ref.quartierDe(moi0.lat,moi0.lng)||VILLE_IMPLICITE&&!villeDuPoint(moi0.lat,moi0.lng)))map.jumpTo({center:[moi0.lng,moi0.lat],zoom:17,padding:marges()});
