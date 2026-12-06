@@ -2,7 +2,7 @@
 <html lang="fr">
 <head>
 <meta charset="utf-8">
-<meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' 'sha256-NFKYXczPNvutUIV6wnnQyfD9SWZj7FU3vL9uxPOGpcQ=' 'sha256-3VfaEsmMlEIcn8dlN+bqPT6n9X7sR76i5GcAOzhpWT0='; style-src 'self' 'unsafe-inline' https://fonts.googleapis.com; font-src 'self' https://fonts.gstatic.com; img-src 'self' data: blob: https://server.arcgisonline.com https://*.supabase.co; connect-src 'self' https://server.arcgisonline.com https://*.supabase.co; worker-src 'self' blob:; child-src blob:; object-src 'none'; base-uri 'none'; form-action 'none'">
+<meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' 'sha256-NFKYXczPNvutUIV6wnnQyfD9SWZj7FU3vL9uxPOGpcQ=' 'sha256-iZXt6wmMRPJL2MlhEXCB16qm9dU+qoqxIxYqf/A9Dtk='; style-src 'self' 'unsafe-inline' https://fonts.googleapis.com; font-src 'self' https://fonts.gstatic.com; img-src 'self' data: blob: https://server.arcgisonline.com https://*.supabase.co; connect-src 'self' https://server.arcgisonline.com https://*.supabase.co; worker-src 'self' blob:; child-src blob:; object-src 'none'; base-uri 'none'; form-action 'none'">
 <meta name="referrer" content="strict-origin-when-cross-origin">
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
 <meta name="theme-color" content="#12a05c">
@@ -292,6 +292,18 @@ textarea.a-in{resize:vertical;line-height:1.4}
 .rue-f textarea{width:100%;min-height:72px;resize:vertical}
 .code-box{display:flex;flex-wrap:wrap;align-items:center;gap:6px 12px;margin-top:12px;padding:14px;border-radius:16px;background:var(--accent-soft)}
 .code-box small{flex:1 0 100%;color:var(--muted);font-weight:600}.code-box b{flex:1;font:800 22px ui-monospace,SFMono-Regular,Menlo,monospace;letter-spacing:.06em}.code-box .bt{flex:none;min-height:42px}
+.paie{margin-top:14px;padding:14px;border-radius:16px;background:color-mix(in srgb,var(--jaune,#ffc400) 16%,var(--panel));color:var(--fg)}
+.paie h3{margin:0 0 8px;font-size:15px}
+.paie .l2{margin:0}
+.paie .actions{margin-top:10px}
+.paie .bt{min-height:46px}
+.paie .info{margin-bottom:0}
+.paie-etapes{margin:0 0 10px;padding-left:20px;display:grid;gap:8px;font-size:14.5px;line-height:1.45}
+.paie-num{font:800 17px var(--mono,ui-monospace,monospace);white-space:nowrap;letter-spacing:.03em}
+.paie-note{margin:0 0 8px;color:var(--rouge);font-weight:600;font-size:14px}
+.paie-ok{margin:0;display:flex;align-items:center;gap:8px;font-weight:600}
+.paie-ok svg{width:20px;height:20px;flex:none}
+.a-prix{margin:6px 0 12px;padding:12px 14px;border-radius:14px;background:color-mix(in srgb,var(--jaune,#ffc400) 22%,var(--panel));color:var(--fg);font-size:14px;line-height:1.45}
 .mini{display:grid;gap:8px;margin-top:12px;padding:12px;border:1px solid var(--line);border-radius:16px}
 .mini label{display:grid;gap:4px;font-weight:600;font-size:14px}.mini input,.mini textarea{min-height:44px;padding:8px 12px;border:1px solid var(--line);border-radius:12px;background:var(--panel);color:var(--fg);font:500 15px var(--font)}
 .segs.col{flex-wrap:wrap}.segs.col button{flex:1 1 45%}
@@ -1724,7 +1736,7 @@ $('pRetour').onclick=()=>{$('param').hidden=true};
 const inter=(k,on,t,s)=>`<div class="r-ligne"><span>${t}${s?`<small>${s}</small>`:''}</span><button type="button" class="inter" role="switch" aria-checked="${!!on}" data-reg="${k}" aria-label="${esc(t)}"></button></div>`;
 const segs=(k,val,opts)=>`<div class="segs" role="group">${opts.map(([v,t])=>`<button type="button" data-seg="${k}" data-v="${v}" aria-pressed="${val===v}">${t}</button>`).join('')}</div>`;
 const reglage=(id,c,ic,t,corps,ouvert)=>`<details class="reglage" data-r="${id}"${ouvert===id?' open':''}><summary><span class="pastille" style="background:${c}">${ic}</span>${t}</summary><div class="r-corps">${corps}</div></details>`;
-const etatMien=m=>DEMO&&m.local?(m.statut==='publie'?'vérification simulée · sur ce téléphone':'gardée sur ce téléphone'):m.statut==='publie'?(m.modif?'visible par tous · modification en attente':'visible par tous'):m.statut==='a_envoyer'?'pas encore envoyée':m.statut==='retire'?(m.erreur?'refusée : '+m.erreur:'retirée de la carte'):'en attente de vérification';
+const etatMien=m=>DEMO&&m.local?(m.statut==='publie'?'vérification simulée · sur ce téléphone':'gardée sur ce téléphone'):m.statut==='publie'?(m.modif?'visible par tous · modification en attente':'visible par tous'):m.statut==='a_envoyer'?'pas encore envoyée':m.statut==='retire'?(m.erreur?'refusée : '+m.erreur:'retirée de la carte'):m.paie&&m.paie.aEnvoyer?'référence de paiement pas encore envoyée':m.paie&&m.paie.statut==='attendu'?'paiement attendu : '+gnf(m.paie.du):m.paie&&m.paie.statut==='declare'?'paiement en cours de vérification':m.paie&&m.paie.statut==='recu'?'payée · en attente de vérification':'en attente de vérification';
 function rendreParam(ouvert){
   const voixOn=(()=>{try{return localStorage.getItem('conakry-guidage-voix')!=='0'}catch(e){return true}})();
   const hl=!!(navigator.serviceWorker&&navigator.serviceWorker.controller);
@@ -1780,6 +1792,14 @@ const CLE_MES='itina-geo-mes-lieux';
 let MES=lire(CLE_MES,[]);if(!Array.isArray(MES))MES=[];
 MES=MES.filter(m=>m&&typeof m.id==='string'&&m.fiche&&typeof m.fiche==='object');
 const garderMes=()=>{ecrire(CLE_MES,MES.slice(-100));synchroPlus()};
+/* ajout payant : le prix et l'endroit où payer viennent du service, jamais de l'appli (tout ce qu'il rend est revérifié ici) */
+let TARIF=null,aPayer=0;
+const gnf=n=>Number(n).toLocaleString('fr-FR')+' GNF';
+const REF_PAIE=/^[A-Z0-9][A-Z0-9.-]{5,39}$/;
+const tarifSur=x=>x&&Number.isInteger(x.prix)&&x.prix>0&&x.prix<=1e8&&x.devise==='GNF'&&typeof x.moyen==='string'&&x.moyen&&x.moyen.length<=40?{prix:x.prix,moyen:x.moyen}:null;
+const paieSur=p=>p&&Number.isInteger(p.du)&&p.du>0&&p.du<=1e8&&['attendu','declare','recu'].includes(p.statut)?Object.assign({du:p.du,statut:p.statut},typeof p.ref==='string'&&REF_PAIE.test(p.ref)?{ref:p.ref}:{},typeof p.note==='string'&&p.note?{note:p.note.slice(0,200)}:{}):null;
+const ouSur=p=>p&&typeof p.moyen==='string'&&p.moyen&&typeof p.numero==='string'&&/^[0-9 +*#]{3,30}$/.test(p.numero)&&typeof p.nom==='string'&&p.nom?{moyen:p.moyen.slice(0,40),numero:p.numero,nom:p.nom.slice(0,60)}:null;
+const paieDu=m=>!!(m&&m.paie&&m.paie.statut!=='recu'&&m.code&&!m.local&&m.statut==='en_attente');
 const etab=id=>ETABS.find(x=>x.id===id);
 const ID_ETAB=/^(L-[A-Za-z0-9-]{3,30}|osm-[nwr]\d{1,15})$/;
 const svgCat=k=>`<svg viewBox="0 0 24 24" aria-hidden="true">${(GL.CATEGORIES[k]||GL.CATEGORIES.autre).ic}</svg>`;
@@ -1806,11 +1826,11 @@ async function chargerEtabs(){
   if(CONNECT&&!DEMO){
     const cle='itina-geo-lieux-service-'+VILLE;
     try{const r=await fetch(CONNECT.lieux+'/v1/lieux?ville='+encodeURIComponent(VILLE),{signal:delai(7000)});if(!r.ok)throw new Error(r.status);
-      const j=await r.json();ETAB_SERVICE=(j&&Array.isArray(j.lieux)?j.lieux:[]).slice(0,20000).map(surService).filter(Boolean);ecrire(cle,ETAB_SERVICE);
+      const j=await r.json();ETAB_SERVICE=(j&&Array.isArray(j.lieux)?j.lieux:[]).slice(0,20000).map(surService).filter(Boolean);ecrire(cle,ETAB_SERVICE);TARIF=tarifSur(j&&j.tarif);ecrire('itina-geo-tarif',TARIF);
       if(j&&GL.basePhotos(j.photos)){PHOTOS_BASE=j.photos;ecrire('itina-geo-photos-base',PHOTOS_BASE)}}
-    catch(e){const c=lire(cle,[]);ETAB_SERVICE=(Array.isArray(c)?c:[]).map(surService).filter(Boolean);const b=lire('itina-geo-photos-base',null);if(GL.basePhotos(b))PHOTOS_BASE=b}
+    catch(e){const c=lire(cle,[]);TARIF=tarifSur(lire('itina-geo-tarif',null));ETAB_SERVICE=(Array.isArray(c)?c:[]).map(surService).filter(Boolean);const b=lire('itina-geo-photos-base',null);if(GL.basePhotos(b))PHOTOS_BASE=b}
     for(const m of MES)if(m.ville===VILLE){const s=ETAB_SERVICE.find(x=>x.id===m.id);if(s)m.statut=s.statut==='retire'?'retire':'publie'}
-    garderMes();renvoyer();
+    garderMes();renvoyer();suivrePaiements();
   }
   fusion();
   const h=dec(location.hash.slice(1));if(ID_ETAB.test(h)&&feuille.dataset.vue!=='etab')openHash();
@@ -2060,12 +2080,14 @@ function ficheEtab(l,garderVue){
     <div class="photos" id="ePhotos" hidden></div>
     <div class="actions defile"><button class="bt vert" type="button" id="eAller">${I.aller}Y aller</button>${l.tel?`<a class="bt carre" href="tel:${esc(l.tel)}" aria-label="Appeler le ${esc(GL.telTexte(l.tel))}">${I.tel}</a>`:''}${l.wa?`<a class="bt carre" href="https://wa.me/${chiffres(l.wa)}" target="_blank" rel="noopener noreferrer" aria-label="WhatsApp">${I.wa}</a>`:''}<button class="bt carre" type="button" id="eFav" aria-pressed="${!!fav}" aria-label="Enregistrer">${I.etoile}</button><button class="bt carre" type="button" id="ePart" aria-label="Partager">${I.partager}</button><button class="bt carre" type="button" id="ePlus" aria-expanded="false" aria-label="Plus d'actions">${I.plus3}</button></div>
     <div class="plus" id="ePlusC" hidden>${mien?`<button class="bt" type="button" id="eModif">${I.crayon}Modifier ma fiche</button>`:/^L-/.test(l.id)&&!l.enAttente&&!DEMO?`<button class="bt" type="button" id="eMien">${I.crayon}C'est mon établissement : modifier</button>`:''}<button class="bt" type="button" id="eErreur">${I.alerte}Signaler une erreur</button><button class="bt" type="button" id="eLien">${I.copie}Copier le lien</button></div>
+    ${mien&&mien.paie&&mien.statut==='en_attente'&&!DEMO?blocPaie(mien,null):''}
     <div id="eForm"></div>
     ${hs.length?`<h3>Horaires</h3><ul class="horaires">${hs.map(h=>`<li><span>${esc(h.jour)}</span><span>${esc(h.texte)}</span></li>`).join('')}</ul><p class="info">Heure de ${esc(VI.nom)}.</p>`:''}
     ${l.tel||l.wa||l.web?`<h3>Coordonnées</h3><ul class="coord">${l.tel?`<li>${I.tel}<a href="tel:${esc(l.tel)}">${esc(GL.telTexte(l.tel))}</a></li>`:''}${l.wa&&l.wa!==l.tel?`<li>${I.wa}<a href="https://wa.me/${chiffres(l.wa)}" target="_blank" rel="noopener noreferrer">${esc(GL.telTexte(l.wa))}</a></li>`:''}${l.web?`<li>${I.web}<a href="${esc(l.web)}" target="_blank" rel="noopener noreferrer nofollow">${esc(l.web.replace(/^https?:\/\/(www\.)?/,'').replace(/\/$/,''))}</a></li>`:''}</ul>`:''}
     ${a?`<div class="puces">${a.id?`<button class="puce" type="button" data-copy="${esc(a.id)}">${I.copie}${esc(a.id)}</button>`:''}<button class="puce pc" type="button" data-copy="${esc(a.plusCodeCourt)}">${I.copie}${esc(a.plusCodeCourt)}</button></div>`:''}
     <p class="info">${l.src==='osm'?'Source : contributeurs OpenStreetMap.':DEMO&&/^L-local-/.test(l.id)?'Version d\'essai : fiche gardée sur ce téléphone, visible ici seulement.':l.enAttente?'Fiche envoyée depuis ce téléphone : elle sera visible par tous après vérification.':'Fiche enregistrée sur Itina Geo.'}</p>`,'etab');
   fc.querySelectorAll('[data-copy]').forEach(b=>b.onclick=()=>copier(b.dataset.copy));
+  if(mien)lierPaie(mien,null);
   remplirPhotos(l);
   $('eAller').onclick=()=>{if(!ad){toast('Hors de la zone de '+VI.nom+'.');return}ajouterRecent(ad);startRoute(ad)};
   $('eFav').onclick=()=>{if(!ad)return;const x=lieuDe(ad);if(estFavori(ad))LIEUX.favoris=LIEUX.favoris.filter(y=>!memeLieu(y,x));else LIEUX.favoris=[x].concat(LIEUX.favoris).slice(0,50);garderLieux();const on=estFavori(ad);$('eFav').setAttribute('aria-pressed',on);toast(on?'Enregistré : '+l.nom:'Retiré des enregistrés')};
@@ -2219,8 +2241,9 @@ function ouvrirAjout(a,pos,existant,cat){
     ${DEMO?'':`<label class="a-l" for="aContact">Contact pour la vérification <small>(privé, jamais publié)</small></label><input class="a-in" id="aContact" maxlength="120" placeholder="Téléphone ou e-mail du responsable"><p class="a-err" data-err="contact"></p>`}
     <input class="piege" id="aPiege" tabindex="-1" autocomplete="off" aria-hidden="true">
     ${modif?'':`<label class="a-c"><input type="checkbox" id="aAccord"> Je suis le responsable de cet établissement, ou j'ai son accord.</label><p class="a-err" data-err="accord"></p>`}
-    <button type="submit" class="bt vert a-ok" id="aEnvoyer">${DEMO?'Enregistrer sur ce téléphone':modif?'Envoyer la modification':'Envoyer pour vérification'}</button>
-    <p class="info">${DEMO?'Version d\'essai : la fiche et ses photos restent sur ce téléphone. Rien n\'est envoyé ni publié.':modif?'La modification sera visible après vérification par l\'équipe Itina Geo.':'La fiche sera visible par tous sur la carte après vérification par l\'équipe Itina Geo. Vous recevrez un code de propriétaire pour la modifier plus tard.'}</p>
+    ${!modif&&!DEMO&&TARIF?`<div class="a-prix" id="aPrix" role="note"><b>Ajouter un lieu coûte ${esc(gnf(TARIF.prix))}.</b> Vous payez par ${esc(TARIF.moyen)} juste après l'envoi. La fiche est publiée une fois le paiement et les informations vérifiés par l'équipe Itina Geo.</div>`:''}
+    <button type="submit" class="bt vert a-ok" id="aEnvoyer">${DEMO?'Enregistrer sur ce téléphone':modif?'Envoyer la modification':TARIF?'Envoyer et passer au paiement':'Envoyer pour vérification'}</button>
+    <p class="info">${DEMO?'Version d\'essai : la fiche et ses photos restent sur ce téléphone. Rien n\'est envoyé ni publié.':modif?'La modification sera visible après vérification par l\'équipe Itina Geo.':TARIF?'Vous recevrez un code de propriétaire pour modifier la fiche plus tard.':'La fiche sera visible par tous sur la carte après vérification par l\'équipe Itina Geo. Vous recevrez un code de propriétaire pour la modifier plus tard.'}</p>
   </form>`;
   $('ajout').hidden=false;$('aCorps').scrollTop=0;
   const F=$('fAjout');let cat2=f.cat||'',hm=hMode;
@@ -2285,7 +2308,7 @@ function ouvrirAjout(a,pos,existant,cat){
       if(r.message){toast(r.message);return}
       if(!r.m){toast('Fiche introuvable sur ce téléphone.');return}
       if(nouvelles.length)await phEcrire(r.m.id,(await phLire(r.m.id)).concat(nouvelles.map(x=>({k:x.k,grande:x.grande,mini:x.mini,l:x.l,h:x.h,etat:'a_envoyer'}))));
-      $('ajout').hidden=true;merci(r.m,modif,nouvelles.length,r.photosSeules);
+      $('ajout').hidden=true;merci(r.m,modif,nouvelles.length,r.photosSeules,r.ou);
     }finally{const b=$('aEnvoyer');if(b)b.disabled=false}
   };
 }
@@ -2317,10 +2340,11 @@ async function poster(route,corps,ms){
 /* clé secrète tirée au hasard pour chaque fiche : si la réponse du serveur se perd, le renvoi est reconnu (même fiche, nouveau code) */
 const cleEnvoi=()=>{const o=new Uint8Array(16);crypto.getRandomValues(o);return [...o].map(x=>x.toString(16).padStart(2,'0')).join('')};
 async function envoyerFiche(f,piege){
+  let ou=null;
   const m={id:'L-local-'+hasardId(8),code:null,ville:VILLE,fiche:f,statut:'en_attente',envoye:Date.now(),local:true,cle:cleEnvoi()};
   if(CONNECT&&!DEMO){
     try{const {r,j}=await poster('/v1/proposer',{fiche:f,piege:piege||undefined,cle:m.cle});
-      if((r.status===201||r.status===200)&&j&&j.id){m.id=j.id;m.code=j.code;m.statut=j.statut;delete m.local;delete m.cle}
+      if((r.status===201||r.status===200)&&j&&j.id){m.id=j.id;m.code=j.code;m.statut=j.statut;delete m.local;delete m.cle;const p=paieSur(j.paiement);if(p){m.paie=p;ou=ouSur(j.paiement)}}
       else if(r.status===409&&j&&j.erreur&&j.erreur.code==='DOUBLON'){return{doublon:j.erreur.existant&&j.erreur.existant.id}}
       else if(r.status===400&&j&&j.erreur&&j.erreur.champs){return{erreurs:j.erreur.champs}}
       else if(j&&j.erreur&&(j.erreur.code==='FICHE_INVALIDE'||r.status===429)){return{message:j.erreur.message}}
@@ -2329,7 +2353,7 @@ async function envoyerFiche(f,piege){
   }else if(!DEMO)m.statut='a_envoyer';
   else m.code=codeLocal();
   if(m.fiche.contact&&m.statut!=='a_envoyer'){m.fiche=Object.assign({},m.fiche);delete m.fiche.contact}
-  MES.push(m);garderMes();fusion();if(m.statut==='a_envoyer')planifierRenvoi(true);return{m};
+  MES.push(m);garderMes();fusion();if(m.statut==='a_envoyer')planifierRenvoi(true);return{m,ou};
 }
 async function envoyerModif(l,f){
   const m=MES.find(x=>x.id===l.id);if(!m)return{message:'Fiche introuvable sur ce téléphone.'};
@@ -2349,7 +2373,7 @@ async function envoyerEnAttente(){
   try{for(const m of MES.filter(x=>x.statut==='a_envoyer')){
     try{if(!m.cle){m.cle=cleEnvoi();garderMes()}
       const {r,j}=await poster('/v1/proposer',{fiche:Object.assign({ville:m.ville},m.fiche),cle:m.cle});
-      if((r.status===201||r.status===200)&&j&&j.id){const avant=m.id;m.id=j.id;m.code=j.code;m.statut=j.statut;delete m.local;delete m.cle;m.fiche=Object.assign({},m.fiche);delete m.fiche.contact;m.nouveauCode=true;n++;
+      if((r.status===201||r.status===200)&&j&&j.id){const avant=m.id;m.id=j.id;m.code=j.code;m.statut=j.statut;delete m.local;delete m.cle;m.fiche=Object.assign({},m.fiche);delete m.fiche.contact;m.nouveauCode=true;n++;{const p=paieSur(j.paiement);if(p){m.paie=p;aPayer++}}
         const ph=await phLire(avant);if(ph.length){await phEcrire(m.id,ph);await phEcrire(avant,[])}}
       else if(j&&j.erreur&&(j.erreur.code==='FICHE_INVALIDE'||j.erreur.code==='DOUBLON')){m.statut='retire';m.erreur=j.erreur.message||'refusée'}
       else break;                                           /* service mal branché (401, 403, 404…) ou indisponible : la fiche reste, elle repartira */
@@ -2361,7 +2385,7 @@ async function envoyerEnAttente(){
    1 min, 2 min, puis toutes les 5 min) tant que l'appli est ouverte ; plus besoin de la rouvrir */
 const ESSAIS=[2000,5000,10000,30000,60000,120000,300000];let essaiN=0,essaiMin=0,renvoiEnCours=false;
 async function resteAEnvoyer(){
-  if(MES.some(x=>x.statut==='a_envoyer'))return true;
+  if(MES.some(x=>x.statut==='a_envoyer'||(x.paie&&x.paie.aEnvoyer&&x.code&&!x.local)))return true;
   for(const m of MES.filter(x=>x.ville===VILLE&&x.code&&(x.statut==='en_attente'||x.statut==='publie')))if((await phLire(m.id)).some(p=>p.etat==='a_envoyer'))return true;
   return false;
 }
@@ -2370,8 +2394,8 @@ async function renvoyer(){
   if(!CONNECT||DEMO||renvoiEnCours)return;
   if(navigator.onLine===false)return;                    /* l'événement « online » relancera */
   renvoiEnCours=true;let n=0;
-  try{n=await envoyerEnAttente();await envoyerPhotosEnAttente()}catch(e){}finally{renvoiEnCours=false}
-  if(n>0)toast(n>1?n+' fiches sont parties pour vérification.':'Votre fiche est partie pour vérification.');
+  try{n=await envoyerEnAttente();await envoyerPhotosEnAttente();await envoyerRefsEnAttente()}catch(e){}finally{renvoiEnCours=false}
+  if(n>0){toast(aPayer?(n>1?n+' fiches sont parties.':'Votre fiche est partie.')+' Il reste le paiement : Paramètres, puis Mes établissements.':n>1?n+' fiches sont parties pour vérification.':'Votre fiche est partie pour vérification.');aPayer=0}
   if(await resteAEnvoyer())essaiMin=setTimeout(renvoyer,ESSAIS[Math.min(essaiN++,ESSAIS.length-1)]);else essaiN=0;
 }
 const planifierRenvoi=vite=>{if(vite)essaiN=0;if(!essaiMin&&!renvoiEnCours)essaiMin=setTimeout(renvoyer,ESSAIS[Math.min(essaiN,ESSAIS.length-1)])};
@@ -2578,19 +2602,103 @@ function brancherAppareils(){
     SYN=null;garderSyn();clearTimeout(synMin);synMin=0;rendreParam('appareils');toast('Synchronisation arrêtée sur cet appareil.')};
 }
 
-function merci(m,modif,nPhotos,photosSeules){
+/* ---------- ajout payant ----------
+   Le propriétaire paie par mobile money au numéro donné par le service, puis recopie ici la référence de la transaction.
+   Rien n'est validé sur le téléphone : l'équipe retrouve la référence sur le relevé du compte avant de publier la fiche. */
+function blocPaie(m,ou,corriger){
+  const p=m.paie;if(!p)return'';
+  const du=esc(gnf(p.du)),T='<div class="paie" id="paie"><h3>Paiement</h3>',note=p.note?`<p class="paie-note" role="alert">${esc(p.note)}</p>`:'';
+  if(p.statut==='recu')return`${T}<p class="paie-ok">${I.ok}Paiement reçu : ${du}.</p></div>`;
+  if(p.aEnvoyer&&!corriger)return`${T}<p class="l2">Référence <b>${esc(p.aEnvoyer)}</b> gardée sur ce téléphone : elle partira toute seule dès que la connexion revient.</p><div class="actions"><button class="bt" type="button" id="paieCorriger">Corriger la référence</button></div><p class="a-err" id="paieErr" role="alert"></p></div>`;
+  if(p.statut==='declare'&&!corriger)return`${T}<p class="l2">Référence envoyée : <b>${esc(p.ref||'')}</b>. L'équipe Itina Geo la vérifie, puis publie la fiche.</p><div class="actions"><button class="bt" type="button" id="paieCorriger">Corriger la référence</button></div><p class="a-err" id="paieErr" role="alert"></p></div>`;
+  if(!ou)return`${T}${note}<p class="l2">Il reste ${du} à payer pour que cette fiche soit publiée.</p><div class="actions"><button class="bt vert" type="button" id="paieOuvrir">Payer ${du}</button></div><p class="a-err" id="paieErr" role="alert"></p></div>`;
+  return`${T}${note}<ol class="paie-etapes"><li>Envoyez <b>${du}</b> par <b>${esc(ou.moyen)}</b> au <b class="paie-num">${esc(ou.numero)}</b> <button class="puce" type="button" id="paieCopie">${I.copie}Copier</button></li>
+    <li>Avant de confirmer, vérifiez le nom affiché : <b>${esc(ou.nom)}</b>.</li><li>Recopiez ci-dessous la référence de la transaction, reçue par SMS.</li></ol>
+    <label class="a-l" for="paieRef">Référence de la transaction</label><input class="a-in" id="paieRef" maxlength="44" autocomplete="off" autocapitalize="characters" autocorrect="off" spellcheck="false" value="${esc(corriger&&(p.aEnvoyer||p.ref)||'')}" placeholder="Reçue par SMS après le paiement"><p class="a-err" id="paieErr" role="alert"></p>
+    <div class="actions"><button class="bt vert" type="button" id="paieEnvoyer">Envoyer la référence</button></div>
+    <p class="info">Ne payez qu'à ce numéro. Ne donnez jamais votre code secret : l'équipe Itina Geo ne le demande jamais, ni par téléphone ni par message.</p></div>`;
+}
+function lierPaie(m,ou){
+  if(!$('paie')||!m||!m.paie)return;
+  const err=x=>{const e=$('paieErr');if(e)e.textContent=x;else if(x)toast(x)};
+  const redessiner=(ou2,corriger)=>{const y=$('paie');if(!y||!y.isConnected)return;y.outerHTML=blocPaie(m,ou2,corriger);lierPaie(m,ou2)};
+  const ouvrir=async(b,corriger)=>{err('');b.disabled=true;const r=ou?{ou}:await suivreFiche(m);if(b.isConnected)b.disabled=false;
+    if(r.message){err(r.message);return}
+    if(!m.paie){const y=$('paie');if(y)y.remove();return}
+    if(!r.ou&&m.paie.statut!=='recu'){err('Le paiement est momentanément indisponible : réessayez plus tard.');return}
+    redessiner(r.ou,corriger&&m.paie.statut!=='recu')};
+  if($('paieOuvrir'))$('paieOuvrir').onclick=e=>ouvrir(e.currentTarget,false);
+  if($('paieCorriger'))$('paieCorriger').onclick=e=>ouvrir(e.currentTarget,true);
+  if($('paieCopie')&&ou)$('paieCopie').onclick=()=>copier(ou.numero.replace(/\s+/g,''));
+  if($('paieEnvoyer'))$('paieEnvoyer').onclick=async e=>{
+    const ref=$('paieRef').value.toUpperCase().replace(/\s+/g,''),b=e.currentTarget;err('');
+    if(!REF_PAIE.test(ref)){err('Recopiez la référence reçue par SMS après le paiement : des lettres, des chiffres et des points, sans autre signe.');$('paieRef').focus();return}
+    b.disabled=true;const r=await envoyerRef(m,ref);if(b.isConnected)b.disabled=false;
+    if(r.message){err(r.message);return}
+    redessiner(null,false);toast(r.attente?'Pas de connexion : la référence partira toute seule.':'Référence envoyée : l\'équipe la vérifie.')};
+}
+/* où en est ma fiche : ce qu'elle doit encore, et où payer (demandé au service avec le code de propriétaire) */
+async function suivreFiche(m){
+  if(!CONNECT||DEMO||!m||!m.code||m.local)return{message:'Le service des fiches n\'est pas joignable.'};
+  try{const {r,j}=await poster('/v1/suivi',{id:m.id,code:m.code},8000);
+    if(r.status===403)return{message:'Code de propriétaire incorrect.'};
+    if(r.status===429)return{message:'Trop de demandes : réessayez dans quelques minutes.'};
+    if(!r.ok||!j||j.id!==m.id)return{message:'Le service ne répond pas : réessayez dans un instant.'};
+    const p=paieSur(j.paiement),att=m.paie&&m.paie.aEnvoyer;
+    if(p){m.paie=p;if(att&&p.statut==='attendu')m.paie.aEnvoyer=att}else delete m.paie;
+    m.vuPaie=1;const publie=j.statut==='publie'&&m.statut!=='publie';if(publie)m.statut='publie';
+    garderMes();if(publie)fusion();return{ou:ouSur(j.paiement)};
+  }catch(e){return{message:'Pas de connexion : réessayez dès qu\'elle revient.'}}
+}
+async function envoyerRef(m,ref){
+  if(!m.paie)return{message:'Aucun paiement n\'est attendu pour cette fiche.'};
+  if(!CONNECT||DEMO)return{message:'Le service des fiches n\'est pas joignable.'};
+  const garder=()=>{m.paie.aEnvoyer=ref;garderMes();planifierRenvoi(true);return{attente:true}};   /* pas de réseau ou service en panne : gardée, elle partira toute seule */
+  let r,j;try{({r,j}=await poster('/v1/paiement',{id:m.id,code:m.code,ref},10000))}catch(e){return garder()}
+  const p=r.ok&&j?paieSur(j.paiement):null;
+  if(p){m.paie=p;garderMes();return{}}
+  if(r.status===403)return{message:'Code de propriétaire incorrect.'};
+  if(r.status===429)return{message:'Trop d\'essais : réessayez dans une heure.'};
+  if(r.status===400||r.status===409){delete m.paie.aEnvoyer;garderMes();return{message:(j&&j.erreur&&j.erreur.message)||'Référence refusée.'}}
+  return garder();
+}
+async function envoyerRefsEnAttente(){
+  if(!CONNECT||DEMO)return;
+  for(const m of MES.filter(x=>x.paie&&x.paie.aEnvoyer&&x.code&&!x.local)){
+    const ref=m.paie.aEnvoyer;let r,j;
+    try{({r,j}=await poster('/v1/paiement',{id:m.id,code:m.code,ref},10000))}catch(e){break}
+    const p=r.ok&&j?paieSur(j.paiement):null;
+    if(p){m.paie=p;garderMes();toast('Référence de paiement envoyée : l\'équipe la vérifie.')}
+    else if(r.status===400||r.status===403||r.status===409){delete m.paie.aEnvoyer;m.paie.note=((j&&j.erreur&&j.erreur.message)||'Référence refusée : renvoyez-la.').slice(0,200);garderMes()}
+    else break;                                              /* service indisponible : nouvel essai plus tard */
+  }
+}
+/* à l'ouverture (toutes les 5 minutes au plus) : où en sont les paiements de mes fiches en attente (reçu ? référence introuvable ?), cinq fiches au plus */
+async function suivrePaiements(){
+  if(!CONNECT||DEMO)return;
+  const l=MES.filter(x=>x.ville===VILLE&&x.code&&!x.local&&x.statut==='en_attente'&&(x.paie?x.paie.statut!=='recu':TARIF&&!x.vuPaie)).slice(-5);
+  if(!l.length||Date.now()-(+lire('itina-geo-suivi-le',0)||0)<300000)return;
+  ecrire('itina-geo-suivi-le',Date.now());let dit=false;
+  for(const m of l){const avant=m.paie?m.paie.statut+'|'+(m.paie.note||''):'',r=await suivreFiche(m);if(r.message)break;
+    const p=m.paie;if(!dit&&p&&p.statut==='attendu'&&!p.aEnvoyer&&avant!==p.statut+'|'+(p.note||'')){dit=true;
+      toast((p.note?'Paiement de « '+m.fiche.nom+' » : référence introuvable.':'« '+m.fiche.nom+' » : il reste le paiement.')+' Ouvrez Paramètres, puis Mes établissements.')}}
+}
+function merci(m,modif,nPhotos,photosSeules,ou){
   const l=Object.assign({},m.fiche,{id:m.id});
   const txt=DEMO&&(photosSeules||modif)?'Version d\'essai : tout reste sur ce téléphone, rien n\'est envoyé.':photosSeules?'Les photos seront visibles après vérification par l\'équipe Itina Geo.':modif?'La modification sera visible après vérification par l\'équipe Itina Geo.'
     :m.statut==='publie'&&!m.local?'Elle est déjà visible par tous sur la carte.'
     :m.statut==='a_envoyer'?(CONNECT?'Pas de connexion pour l\'instant : la fiche est gardée sur ce téléphone et partira toute seule dès que possible.':'Le service des fiches n\'est pas encore branché sur ce site : la fiche est gardée sur ce téléphone et partira dès qu\'il le sera.')
     :DEMO?'Version d\'essai : la fiche est gardée sur ce téléphone, rien n\'est envoyé.'
+    :paieDu(m)?'Dernière étape : le paiement. La fiche sera publiée une fois le paiement et les informations vérifiés par l\'équipe Itina Geo.'
     :'Elle sera visible par tous après vérification par l\'équipe Itina Geo. En attendant, vous la voyez sur votre téléphone.';
   montrer(`<div class="sur">${rondCat(l.cat,'petit')}Merci !${FERMER}</div><h2>${photosSeules?(nPhotos>1?'Photos ajoutées':'Photo ajoutée'):modif?(DEMO?'Modification enregistrée':'Modification envoyée'):'« '+esc(l.nom)+' » est enregistré'}</h2><p class="l2">${txt}</p>
     ${nPhotos?`<p class="info" id="mPhotos">${nPhotos} photo${nPhotos>1?'s':''} ${DEMO?'gardée'+(nPhotos>1?'s':'')+' sur ce téléphone (version d\'essai).':m.statut==='a_envoyer'||!CONNECT?(nPhotos>1?'partiront':'partira')+' avec la fiche.':'en cours d\'envoi…'}</p>`:''}
     ${m.code&&!modif?`<div class="code-box"><small>Votre code de propriétaire</small><b>${esc(m.code)}</b><button class="bt" type="button" id="mCopie">${I.copie}Copier</button></div><p class="info">Gardez ce code (une capture d'écran suffit) : il permet de modifier la fiche plus tard. Il n'est affiché qu'une fois.</p>`:''}
+    ${!modif&&!photosSeules&&paieDu(m)?blocPaie(m,ou||null):''}
     <div class="actions"><button class="bt vert" type="button" id="mVoir">${I.carte}Voir sur la carte</button><button class="bt" type="button" id="mPart">${I.partager}Partager</button></div>
     ${DEMO&&m.local&&m.statut==='en_attente'&&!modif?`<div class="actions"><button class="bt" type="button" id="mSimu">${I.ok}Simuler la vérification par l'équipe</button></div><p class="info">Sur le site en ligne, l'équipe Itina Geo vérifie chaque fiche avant de la publier. Ici, rien ne quitte ce téléphone.</p>`:''}`,'merci');
   if($('mCopie'))$('mCopie').onclick=()=>copier(m.code);
+  if(!modif&&!photosSeules)lierPaie(m,ou||null);
   $('mVoir').onclick=()=>{const x=etab(m.id);if(x)ficheEtab(x);else accueil()};
   $('mPart').onclick=()=>envoyer(l.nom,l.nom+' est sur Itina Geo',lienEtab(l));
   if($('mSimu'))$('mSimu').onclick=async()=>{m.statut='publie';garderMes();await phEcrire(m.id,(await phLire(m.id)).map(x=>Object.assign(x,{etat:x.etat==='refusee'?x.etat:'publiee'})));fusion();const x=etab(m.id);toast('Vérification simulée : la fiche reste sur ce téléphone.');if(x)ficheEtab(x)};
@@ -2922,7 +3030,7 @@ CA.charger({base:VI.dossier,progres:progresPlan}).then(r=>{
     absent?'Ce plan n\'est pas encore sur ce site'+(DEMO?'.':' (dossier <code>'+esc(VI.dossier)+'</code>). L\'équipe le fabrique avec le <a href="studio.html'+SUFFIXE+'">studio</a>.')
       :'Pas de connexion, ou le plan n\'est pas encore gardé sur cet appareil. Réessayez une fois connecté.'+(e&&e.message?' ('+esc(e.message)+')':''),true)});
 window.__itinaGeo={REG,LIEUX,actifs,ajouterSignal,get RT(){return RT},get guide(){return guide},map,BV,get GN(){return GN_OK},get GND(){return GN_DATA},get RESEAU(){return RESEAU},bienvenue:o=>ouvrirBienvenue(!!o),get BULLES(){return BULLES.length},
-  get ETABS(){return ETABS},get MES(){return MES},get CONNECT(){return CONNECT},get SIG(){return SIG},get SYN(){return SYN},synchroniser,garderLieux,avisSignal,chargerSignaux,ficheEtab:id=>ficheEtab(etab(id)),chargerEtabs,ajouterLieu,phLire,get PHOTOS_BASE(){return PHOTOS_BASE},chargerRues,signalerRue,get RUES_OK(){return RUES_OK},get corrections(){return ref&&ref.corrections||[]},renvoyer,rafraichirLieux,get BATI(){return BATI}};
+  get ETABS(){return ETABS},get MES(){return MES},get CONNECT(){return CONNECT},get SIG(){return SIG},get SYN(){return SYN},synchroniser,garderLieux,avisSignal,chargerSignaux,ficheEtab:id=>ficheEtab(etab(id)),chargerEtabs,ajouterLieu,phLire,get PHOTOS_BASE(){return PHOTOS_BASE},chargerRues,signalerRue,get RUES_OK(){return RUES_OK},get corrections(){return ref&&ref.corrections||[]},renvoyer,rafraichirLieux,get BATI(){return BATI},get TARIF(){return TARIF}};
 })();
 </script>
 </body>

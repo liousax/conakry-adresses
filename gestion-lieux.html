@@ -2,7 +2,7 @@
 <html lang="fr">
 <head>
 <meta charset="utf-8">
-<meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' 'sha256-NFKYXczPNvutUIV6wnnQyfD9SWZj7FU3vL9uxPOGpcQ=' 'sha256-VNTTkxb4BRiwFvyzzjujzw2q05KVrgr4wksFvEz+Xx0='; style-src 'self' 'unsafe-inline' https://fonts.googleapis.com; font-src 'self' https://fonts.gstatic.com; img-src 'self' data: blob: https://server.arcgisonline.com https://*.supabase.co; connect-src 'self' https://server.arcgisonline.com https://overpass-api.de https://overpass.kumi.systems https://*.supabase.co; worker-src 'self' blob:; child-src blob:; object-src 'none'; base-uri 'none'; form-action 'none'">
+<meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' 'sha256-NFKYXczPNvutUIV6wnnQyfD9SWZj7FU3vL9uxPOGpcQ=' 'sha256-Yfm6aISPpjRVT8vqC7pzeIuwsv1bSwuJpIgXNT5OJng='; style-src 'self' 'unsafe-inline' https://fonts.googleapis.com; font-src 'self' https://fonts.gstatic.com; img-src 'self' data: blob: https://server.arcgisonline.com https://*.supabase.co; connect-src 'self' https://server.arcgisonline.com https://overpass-api.de https://overpass.kumi.systems https://*.supabase.co; worker-src 'self' blob:; child-src blob:; object-src 'none'; base-uri 'none'; form-action 'none'">
 <meta name="referrer" content="strict-origin-when-cross-origin">
 <meta name="robots" content="noindex">
 <meta name="viewport" content="width=device-width,initial-scale=1">
@@ -35,6 +35,12 @@ html,body{height:100%}body{margin:0;font-family:var(--font);background:var(--bg)
 .g-fiche header{display:flex;align-items:center;gap:10px}.g-fiche header b{font-size:15.5px;flex:1;min-width:0}
 .g-fiche p{margin:6px 0 0;font-size:13.5px;color:var(--muted);line-height:1.4;overflow-wrap:anywhere}
 .g-fiche .prive{color:#92400e}
+.g-paie{margin:8px 0 0;padding:10px 12px;border-radius:12px}
+.g-fiche .g-paie p{margin:0 0 4px;color:inherit}
+.g-paie.att{background:#fef3c7;color:#78350f}
+.g-paie.dec{background:#dbeafe;color:#1e3a8a}
+.g-paie.ok{background:#dcfce7;color:#14532d}
+.g-paie .g-act{margin-top:8px}
 .g-act{display:flex;flex-wrap:wrap;gap:6px;margin-top:10px}.g-act .btn{min-height:36px;padding:6px 11px;font-size:13px}
 .btn.vert{background:var(--accent);border-color:var(--accent);color:#fff}.btn.rouge{color:#b91c1c;border-color:#fecaca}
 .cat-r{flex:none;width:30px;height:30px;border-radius:50%;display:grid;place-items:center;color:#fff}
@@ -177,12 +183,25 @@ function photosCarte(l){
     :`<button class="btn rouge" type="button" data-ph="photo_retirer" data-p="${esc(p.id)}">Retirer</button>`}</div></div>`;
   return `<div class="g-photos">${pub.map(p=>c(p,'pub')).join('')}${att.map(p=>c(p,'att')).join('')}</div>${att.length&&l.statut==='en_attente'?'<p>Les photos à vérifier sont publiées avec la fiche : refusez d\'abord celles qui ne conviennent pas.</p>':''}`;
 }
+/* ajout payant : ce que la fiche doit, la référence déclarée par le propriétaire, et la confirmation après contrôle sur le relevé du compte.
+   Le service refuse de publier une fiche qui doit un paiement tant qu'il n'est pas confirmé ici. */
+const gnf=n=>Number(n).toLocaleString('fr-FR')+' GNF';
+const nonPaye=l=>!!(l.paiement&&l.paiement.statut!=='recu');
+function paieCarte(l){
+  const p=l.paiement;if(!p)return'';
+  if(p.statut==='recu')return`<div class="g-paie ok"><p>Paiement reçu : ${esc(gnf(p.du))} · référence <code>${esc(p.ref||'')}</code> · confirmé le ${esc(date(p.recuLe))}${p.par?' par '+esc(p.par):''}</p></div>`;
+  if(p.statut==='declare')return`<div class="g-paie dec"><p><b>Paiement à vérifier : ${esc(gnf(p.du))}</b> · référence déclarée <code>${esc(p.ref||'')}</code> le ${esc(date(p.refLe))}</p>
+    <p>Retrouvez cette référence et ce montant sur le relevé du compte avant de confirmer.</p>
+    <div class="g-act"><button class="btn vert" type="button" data-pa="paiement_recu" data-ref="${esc(p.ref||'')}">Paiement reçu</button><button class="btn rouge" type="button" data-pa="paiement_introuvable" data-ref="${esc(p.ref||'')}">Introuvable sur le relevé</button></div></div>`;
+  return`<div class="g-paie att"><p><b>Paiement attendu : ${esc(gnf(p.du))}</b> · le propriétaire n'a pas encore envoyé de référence${p.note?' (dernier mot pour lui : « '+esc(p.note)+' »)':''}. La fiche ne peut pas être publiée avant.</p></div>`;
+}
 function carte(l,boutons,plus){
   const s=STATUTS[l.statut]||['','?'];
   return `<article class="g-fiche${vu===l.id?' vue':''}" data-id="${esc(l.id)}"><header>${rond(l.cat)}<b>${esc(l.nom)}</b>${l.verifie?'<span class="badge ok">vérifié</span>':''}<span class="badge ${s[0]}">${s[1]}</span></header>
     <p>${esc((GL.CATEGORIES[l.cat]||{}).nom||l.cat)} · ${esc(adresseTxt(l))}${l.adr?' · '+esc(l.adr):''}</p>
     ${resume(l)?`<p>${esc(resume(l))}</p>`:''}${l.desc?`<p>${esc(l.desc)}</p>`:''}
     ${l.contact?`<p class="prive">Contact privé : ${esc(l.contact)}</p>`:''}${l.motif?`<p>Motif : ${esc(l.motif)}</p>`:''}
+    ${paieCarte(l)}
     ${photosCarte(l)}
     <p>${l.src==='osm'?'OpenStreetMap · ':''}envoyée le ${esc(date(l.cree_le))}${l.maj&&l.maj!==l.cree_le?' · modifiée le '+esc(date(l.maj)):''} · <code>${esc(l.id)}</code></p>${plus||''}
     <div class="g-act"><button class="btn" type="button" data-voir="${esc(l.id)}">Voir</button>${boutons}</div><div data-motif></div></article>`;
@@ -198,7 +217,7 @@ function rendre(){
   const L=$('liste');let html='',pts=[];
   if(['attente','modifs','retours','rues','publies','archives'].includes(onglet)&&!DONNEES){L.innerHTML=SESSION?'<p class="g-vide">Chargement…</p>':'<p class="g-vide">Connectez-vous pour voir les fiches envoyées depuis la carte.</p>';points([]);return}
   if(onglet==='attente'){const l=DONNEES.lieux.filter(x=>x.statut==='en_attente');pts=l;
-    html=l.length?l.map(x=>carte(x,`<button class="btn vert" type="button" data-d="publier" data-v="1">Publier · vérifiée</button><button class="btn" type="button" data-d="publier">Publier</button><button class="btn rouge" type="button" data-d="refuser">Refuser</button>`)).join(''):'<p class="g-vide">Aucune fiche à vérifier.</p>'}
+    html=l.length?l.map(x=>carte(x,(nonPaye(x)?'':`<button class="btn vert" type="button" data-d="publier" data-v="1">Publier · vérifiée</button><button class="btn" type="button" data-d="publier">Publier</button>`)+`<button class="btn rouge" type="button" data-d="refuser">Refuser</button>`)).join(''):'<p class="g-vide">Aucune fiche à vérifier.</p>'}
   else if(onglet==='photos'){const l=DONNEES.lieux.filter(x=>x.statut==='publie'&&x.photosAttente&&x.photosAttente.length);pts=l;
     html=l.length?l.map(x=>carte(x,'')).join(''):'<p class="g-vide">Aucune photo à vérifier sur les fiches publiées.</p>'}
   else if(onglet==='modifs'){const l=DONNEES.lieux.filter(x=>x.modif);pts=l;
@@ -224,6 +243,10 @@ function lier(){
   L.querySelectorAll('[data-d]').forEach(b=>b.onclick=()=>{const id=b.closest('[data-id]').dataset.id,d=b.dataset.d;
     if(d==='refuser'||d==='retirer')demanderMotif(b.closest('.g-fiche'),m=>decider(id,d,{motif:m}));
     else decider(id,d==='verifier'?'verifier':d,b.dataset.v!=null?{verifie:b.dataset.v==='1'}:{})});
+  /* paiement : la deuxième touche confirme ; la référence vue part avec la décision (si le propriétaire l'a changée entre-temps, le service refuse) */
+  L.querySelectorAll('[data-pa]').forEach(b=>b.onclick=()=>{const id=b.closest('[data-id]').dataset.id,d=b.dataset.pa;
+    if(b.dataset.sur!=='1'){b.dataset.sur='1';b.textContent=d==='paiement_recu'?'Confirmer : vu sur le relevé':'Confirmer : introuvable';return}
+    b.disabled=true;decider(id,d,{ref:b.dataset.ref})});
   L.querySelectorAll('[data-ph]').forEach(b=>b.onclick=()=>{const id=b.closest('[data-id]').dataset.id;decider(id,b.dataset.ph,{photo:b.dataset.p})});
   L.querySelectorAll('[data-retirer]').forEach(b=>b.onclick=()=>{const l=trouver(b.dataset.retirer);demanderMotif(b.closest('.g-fiche'),m=>decider(l.id,'retirer',{motif:m,ville:VILLE,fiche:{nom:l.nom,cat:l.cat,lat:l.lat,lng:l.lng}}))});
   L.querySelectorAll('[data-traite]').forEach(b=>b.onclick=async()=>{try{await equipe('retour',{id:+b.dataset.traite,traite:true});msg('Signalement traité.');await charger()}catch(e){msg(e.message)}});
@@ -236,7 +259,7 @@ function demanderMotif(fiche,f){
   const fm=z.querySelector('form');fm.querySelector('input').focus();fm.onsubmit=e=>{e.preventDefault();f(fm.querySelector('input').value.trim())};
 }
 async function decider(id,decision,plus){
-  try{await equipe('decider',Object.assign({id,decision},plus||{}));msg({photo_publier:'Photo publiée.',photo_refuser:'Photo refusée et effacée.',photo_retirer:'Photo retirée de la carte.',publier:'Publiée : visible sur la carte.',refuser:'Fiche refusée.',retirer:'Retirée de la carte.',appliquer:'Modification appliquée.',rejeter_modif:'Modification rejetée.',verifier:'Mis à jour.'}[decision]||'Fait.');await charger()}
+  try{await equipe('decider',Object.assign({id,decision},plus||{}));msg({photo_publier:'Photo publiée.',photo_refuser:'Photo refusée et effacée.',photo_retirer:'Photo retirée de la carte.',publier:'Publiée : visible sur la carte.',refuser:'Fiche refusée.',retirer:'Retirée de la carte.',appliquer:'Modification appliquée.',rejeter_modif:'Modification rejetée.',verifier:'Mis à jour.',paiement_recu:'Paiement confirmé : la fiche peut être publiée.',paiement_introuvable:'Référence retirée : le propriétaire est prévenu dans l\'appli.'}[decision]||'Fait.');await charger()}
   catch(e){msg(e.message)}
 }
 
