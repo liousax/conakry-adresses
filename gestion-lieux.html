@@ -2,7 +2,7 @@
 <html lang="fr">
 <head>
 <meta charset="utf-8">
-<meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' 'sha256-NFKYXczPNvutUIV6wnnQyfD9SWZj7FU3vL9uxPOGpcQ=' 'sha256-Yfm6aISPpjRVT8vqC7pzeIuwsv1bSwuJpIgXNT5OJng='; style-src 'self' 'unsafe-inline' https://fonts.googleapis.com; font-src 'self' https://fonts.gstatic.com; img-src 'self' data: blob: https://server.arcgisonline.com https://*.supabase.co; connect-src 'self' https://server.arcgisonline.com https://overpass-api.de https://overpass.kumi.systems https://*.supabase.co; worker-src 'self' blob:; child-src blob:; object-src 'none'; base-uri 'none'; form-action 'none'">
+<meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' 'sha256-NFKYXczPNvutUIV6wnnQyfD9SWZj7FU3vL9uxPOGpcQ=' 'sha256-2bLwPyN3ximO813XhtqIEd0sdmPH/RbdnFiEGR92dj8='; style-src 'self' 'unsafe-inline' https://fonts.googleapis.com; font-src 'self' https://fonts.gstatic.com; img-src 'self' data: blob: https://server.arcgisonline.com https://*.supabase.co; connect-src 'self' https://server.arcgisonline.com https://overpass-api.de https://overpass.kumi.systems https://*.supabase.co; worker-src 'self' blob:; child-src blob:; object-src 'none'; base-uri 'none'; form-action 'none'">
 <meta name="referrer" content="strict-origin-when-cross-origin">
 <meta name="robots" content="noindex">
 <meta name="viewport" content="width=device-width,initial-scale=1">
@@ -25,7 +25,11 @@ html,body{height:100%}body{margin:0;font-family:var(--font);background:var(--bg)
 .g-boite{border:1px solid var(--line);border-radius:14px;padding:14px;margin:0 0 14px;background:var(--panel)}
 .g-boite h2{font-size:17px;margin:0 0 6px}.g-boite p{margin:6px 0;font-size:14px;line-height:1.45}
 .g-boite code{word-break:break-all}
-.g-form{display:grid;gap:8px}.g-form label{display:grid;gap:4px;font-weight:600;font-size:14px}
+.g-form{display:grid;gap:8px}
+.g-cle{margin:0;padding-left:18px;display:grid;gap:10px;font-size:14px;line-height:1.45}
+#cleQR{display:block;margin:8px 0 0;width:200px;height:200px;background:#fff;border:6px solid #fff;border-radius:8px}
+#cleSecret{font:600 14px ui-monospace,SFMono-Regular,Menlo,monospace;letter-spacing:.04em}
+#cleCode{font:600 20px ui-monospace,SFMono-Regular,Menlo,monospace;letter-spacing:.2em;max-width:11em}.g-form label{display:grid;gap:4px;font-weight:600;font-size:14px}
 .g-onglets{display:flex;flex-wrap:wrap;gap:6px;margin:0 0 12px}
 .g-onglets button{border:1px solid var(--line);background:var(--panel);color:var(--fg);border-radius:999px;padding:7px 12px;font:600 13.5px var(--font);cursor:pointer}
 .g-onglets button[aria-selected="true"]{background:var(--accent);border-color:var(--accent);color:#fff}
@@ -75,10 +79,11 @@ progress{width:100%}
   <section class="g-cote">
     <div class="g-boite" id="config" hidden></div>
     <form class="g-boite g-form" id="connexion" hidden autocomplete="on"><h2>Connexion de l'équipe</h2>
-      <p>Avec le compte créé dans Supabase (Authentication → Users) et inscrit dans <code>ITINA_LIEUX_ADMINS</code>.</p>
+      <p>Avec le compte créé dans Supabase (Authentication → Users) et inscrit dans <code>ITINA_LIEUX_ADMINS</code>. Après le mot de passe, la page demande votre deuxième clé : le code d'une appli d'authentification.</p>
       <label>Adresse e-mail<input id="email" type="email" autocomplete="username" required></label>
       <label>Mot de passe<input id="mdp" type="password" autocomplete="current-password" required></label>
       <button class="btn vert" type="submit">Se connecter</button><p class="g-vide" id="connErr"></p></form>
+    <form class="g-boite g-form" id="cle" hidden autocomplete="off"><h2>Deuxième clé</h2><div id="cleCorps"></div><p class="g-vide" id="cleErr" role="alert"></p></form>
     <nav class="g-onglets" id="onglets" role="tablist"></nav>
     <div id="liste"></div>
   </section>
@@ -125,22 +130,106 @@ async function auth(corps,type){
   const r=await fetch(CFG.supabase+'/auth/v1/token?grant_type='+type,{method:'POST',headers:{apikey:CFG.clePublique,'content-type':'application/json'},body:JSON.stringify(corps)});
   const j=await r.json().catch(()=>({}));
   if(!r.ok)throw new Error(j.error_description||j.msg||j.message||'Connexion refusée');
-  SESSION={jeton:j.access_token,renouv:j.refresh_token,fin:Date.now()+(+j.expires_in||3600)*1000,email:j.user&&j.user.email||''};ecrireS('itina-geo-equipe',SESSION);
+  garderSession(j);
 }
+function garderSession(j){SESSION={jeton:j.access_token,renouv:j.refresh_token,fin:Date.now()+(+j.expires_in||3600)*1000,email:j.user&&j.user.email||SESSION&&SESSION.email||''};ecrireS('itina-geo-equipe',SESSION)}
+/* niveau de la session, écrit par Supabase Auth dans le jeton. La page s'en sert pour savoir quoi afficher ; c'est le service qui décide. */
+const niveau=()=>{try{const b=SESSION.jeton.split('.')[1].replace(/-/g,'+').replace(/_/g,'/');return String(JSON.parse(atob(b+'='.repeat((4-b.length%4)%4))).aal||'')}catch(e){return''}};
 async function jeton(){
   if(!SESSION)throw new Error('Connectez-vous.');
   if(Date.now()>SESSION.fin-60000){try{await auth({refresh_token:SESSION.renouv},'refresh_token')}catch(e){deconnecter();throw new Error('Session expirée : reconnectez-vous.')}}
   return SESSION.jeton;
 }
-function deconnecter(){SESSION=null;ecrireS('itina-geo-equipe',null);DONNEES=null;majCompte();rendre()}
-function majCompte(){$('compte').textContent=SESSION?SESSION.email:'';$('deco').hidden=!SESSION;$('connexion').hidden=!!SESSION||!CFG||!CFG.supabase||!CFG.clePublique}
+function deconnecter(){SESSION=null;ecrireS('itina-geo-equipe',null);ecrireS('itina-geo-cle-plus-tard',null);DONNEES=null;CLE=null;CLE_OBLIGATOIRE=false;$('cle').hidden=true;$('cleCorps').innerHTML='';majCompte();rendre()}
+function majCompte(){$('compte').textContent=SESSION?SESSION.email+(niveau()==='aal2'?' · double clé':''):'';$('deco').hidden=!SESSION;$('connexion').hidden=!!SESSION||!CFG||!CFG.supabase||!CFG.clePublique}
 $('connexion').onsubmit=async e=>{e.preventDefault();$('connErr').textContent='';
-  try{await auth({email:$('email').value.trim(),password:$('mdp').value},'password');$('mdp').value='';majCompte();onglet='attente';await charger()}catch(x){$('connErr').textContent=x.message}};
+  try{await auth({email:$('email').value.trim(),password:$('mdp').value},'password');$('mdp').value='';majCompte();if(await etapeCle()){onglet='attente';await charger()}}catch(x){$('connErr').textContent=x.message}};
 $('deco').onclick=deconnecter;
+
+/* ---------- double clé de l'équipe ----------
+   Après le mot de passe, la page demande le code à 6 chiffres d'une appli d'authentification (double authentification de Supabase
+   Auth, sans SMS). La première fois, elle fait créer la clé : QR code à lire avec l'appli, ou clé à recopier. Le service des lieux
+   refuse toute action de l'équipe tant que la session n'a pas passé cette deuxième clé. */
+let CLE=null,CLE_OBLIGATOIRE=false,cleEnCours=false;
+const ERR_CLE={mfa_verification_failed:'Code incorrect. Entrez le code affiché maintenant par l\'appli, et vérifiez que l\'heure du téléphone se règle toute seule.',mfa_challenge_expired:'Délai dépassé : recommencez.',
+  mfa_ip_address_mismatch:'La connexion a changé pendant la vérification : recommencez.',mfa_factor_not_found:'Cette clé n\'existe plus : rechargez la page et recommencez.',mfa_factor_name_conflict:'Une clé du même nom existe déjà : réessayez dans une minute.',
+  mfa_totp_enroll_not_enabled:'La double clé par appli est désactivée dans Supabase (Authentication, réglages « Multi-Factor ») : réactivez « TOTP ».',mfa_totp_verify_not_enabled:'La double clé par appli est désactivée dans Supabase (Authentication, réglages « Multi-Factor ») : réactivez « TOTP ».',
+  too_many_enrolled_mfa_factors:'Ce compte a déjà trop de clés : demandez au responsable du projet d\'en retirer.',insufficient_aal:'Ce compte a déjà une deuxième clé : entrez d\'abord son code.',over_request_rate_limit:'Trop d\'essais : patientez quelques minutes.'};
+async function authApi(methode,chemin,corps){
+  const r=await fetch(CFG.supabase+'/auth/v1/'+chemin,{method:methode,headers:Object.assign({apikey:CFG.clePublique,authorization:'Bearer '+await jeton()},corps?{'content-type':'application/json'}:{}),body:corps?JSON.stringify(corps):undefined});
+  const j=await r.json().catch(()=>({}));
+  /* Supabase Auth répond 403 (et non 401) quand le jeton n'est plus bon ou que la session a été fermée */
+  if(r.status===401||(r.status===403&&['bad_jwt','session_not_found','session_expired','no_authorization','user_not_found','user_banned'].includes(j&&j.error_code))){deconnecter();throw new Error('Session expirée : reconnectez-vous.')}
+  if(!r.ok)throw new Error(ERR_CLE[j&&j.error_code]||(r.status===429?ERR_CLE.over_request_rate_limit:'La deuxième clé ne répond pas (erreur '+r.status+') : réessayez.'));
+  return j;
+}
+/* rend true si la session a déjà passé la deuxième clé ; sinon montre l'étape (créer la clé, ou entrer le code) */
+async function etapeCle(obligatoire){
+  if(obligatoire){CLE_OBLIGATOIRE=true;ecrireS('itina-geo-cle-plus-tard',null)}
+  const b=$('cle');
+  if(!SESSION||niveau()==='aal2'){b.hidden=true;return true}
+  if(cleEnCours||(CLE&&!b.hidden)){if(CLE_OBLIGATOIRE){const p=$('clePlusTard');if(p)p.remove()}return false}       /* étape déjà à l'écran : on n'y touche pas */
+  cleEnCours=true;b.hidden=false;$('cleErr').textContent='';$('cleCorps').innerHTML='<p>Recherche de votre deuxième clé…</p>';
+  try{
+    const u=await authApi('GET','user');if(!SESSION)return false;
+    const f=(u&&Array.isArray(u.factors)?u.factors:[]).filter(x=>x&&x.factor_type==='totp'&&typeof x.id==='string'),v=f.find(x=>x.status==='verified');
+    if(v){CLE={facteur:v.id,neuf:false};montrerCode()}else{CLE={anciens:f.map(x=>x.id),neuf:true};montrerCreation()}
+  }catch(e){if(SESSION){$('cleCorps').innerHTML='<div class="g-act"><button class="btn" type="button" id="cleEncore">Réessayer</button></div>';$('cleEncore').onclick=()=>etapeCle();$('cleErr').textContent=e.message}}
+  finally{cleEnCours=false}
+  return false;
+}
+const champCode='<label>Code à 6 chiffres<input id="cleCode" inputmode="numeric" autocomplete="one-time-code" maxlength="7" required></label>';
+function montrerCode(){$('cleCorps').innerHTML=`<p>Ouvrez votre appli d'authentification et entrez le code à 6 chiffres affiché pour <b>Itina Geo</b>.</p>${champCode}<button class="btn vert" type="submit">Valider</button>`;$('cleCode').focus()}
+function montrerCreation(){
+  $('cleCorps').innerHTML=`<p>Le mot de passe ne suffit plus : ce compte a besoin d'une deuxième clé. C'est un code à 6 chiffres donné par une appli d'authentification installée sur votre téléphone (Google Authenticator, Microsoft Authenticator, Aegis, 2FAS…). Aucun SMS.</p>
+    <div class="g-act"><button class="btn vert" type="button" id="cleCreer">Créer ma deuxième clé</button>${CLE_OBLIGATOIRE?'':'<button class="btn" type="button" id="clePlusTard">Plus tard</button>'}</div>`;
+  $('cleCreer').onclick=creerCle;
+  const p=$('clePlusTard');if(p)p.onclick=async()=>{CLE=null;ecrireS('itina-geo-cle-plus-tard',1);$('cle').hidden=true;$('cleCorps').innerHTML='';onglet='attente';await charger()};
+}
+async function creerCle(){
+  const b=$('cleCreer');if(b)b.disabled=true;$('cleErr').textContent='';
+  try{
+    for(const id of(CLE&&CLE.anciens)||[]){try{await authApi('DELETE','factors/'+encodeURIComponent(id))}catch(e){if(!SESSION)return}}      /* clés commencées puis abandonnées */
+    const j=await authApi('POST','factors',{factor_type:'totp',friendly_name:'Itina Geo · '+new Date().toISOString().slice(0,19).replace('T',' '),issuer:'Itina Geo'});
+    if(!j||typeof j.id!=='string'||!j.totp||typeof j.totp.secret!=='string'||!/^[A-Z2-7]{16,128}$/.test(j.totp.secret))throw new Error('Réponse inattendue de Supabase : réessayez.');
+    CLE={facteur:j.id,neuf:true};montrerQR(j.totp);
+  }catch(e){$('cleErr').textContent=e.message;if(b&&b.isConnected)b.disabled=false}
+}
+/* le QR code et la clé ne restent qu'à l'écran, le temps de les lire : ils ne sont gardés nulle part par la page */
+function montrerQR(totp){
+  const secret=totp.secret,uri=typeof totp.uri==='string'&&/^otpauth:\/\/totp\/[^\s"'<>\\]{1,400}$/.test(totp.uri)?totp.uri:'';
+  let svg=typeof totp.qr_code==='string'&&totp.qr_code.length<300000&&/<svg[\s>]/.test(totp.qr_code)?totp.qr_code:'';
+  if(svg&&!/<svg[^>]*\sxmlns=/.test(svg))svg=svg.replace(/<svg/,'<svg xmlns="http://www.w3.org/2000/svg"');
+  $('cleCorps').innerHTML=`<ol class="g-cle"><li>Dans l'appli d'authentification, ajoutez un compte en lisant ce QR code.${svg?'<img id="cleQR" alt="QR code de la deuxième clé" width="200" height="200">':''}</li>
+    <li>Si l'appli est sur cet appareil : ${uri?`<a class="btn" id="cleLien" href="${esc(uri)}">Ouvrir dans mon appli</a> ou `:''}recopiez cette clé dans l'appli : <code id="cleSecret">${esc(secret.replace(/(.{4})/g,'$1 ').trim())}</code> <button class="btn" type="button" id="cleCopier">Copier</button></li>
+    <li>Entrez ci-dessous le code à 6 chiffres que l'appli affiche.</li></ol>${champCode}<button class="btn vert" type="submit">Enregistrer ma deuxième clé</button>
+    <p>À faire dans les 5 minutes. Ne montrez ce QR code et cette clé à personne : ils ne s'affichent qu'une fois.</p>`;
+  if(svg)$('cleQR').src='data:image/svg+xml;charset=utf-8,'+encodeURIComponent(svg);
+  $('cleCopier').onclick=async()=>{try{await navigator.clipboard.writeText(secret);msg('Clé copiée.')}catch(e){msg('Copie impossible : recopiez la clé à la main.')}};
+  $('cleCode').focus();
+}
+$('cle').onsubmit=async e=>{e.preventDefault();$('cleErr').textContent='';
+  const c=$('cleCode'),code=(c?c.value:'').replace(/\D/g,''),bt=$('cle').querySelector('button[type=submit]');
+  if(!CLE||!CLE.facteur||!c)return;
+  if(code.length!==6){$('cleErr').textContent='Entrez les 6 chiffres affichés par l\'appli.';c.focus();return}
+  if(bt)bt.disabled=true;
+  try{
+    const f='factors/'+encodeURIComponent(CLE.facteur),d=await authApi('POST',f+'/challenge',{});
+    if(!d||typeof d.id!=='string')throw new Error('Réponse inattendue de Supabase : réessayez.');
+    const j=await authApi('POST',f+'/verify',{challenge_id:d.id,code});
+    if(!j||typeof j.access_token!=='string'||typeof j.refresh_token!=='string')throw new Error('Réponse inattendue de Supabase : réessayez.');
+    garderSession(j);
+    if(niveau()!=='aal2')throw new Error('La deuxième clé n\'a pas été prise en compte : réessayez.');
+    const neuf=CLE.neuf;CLE=null;CLE_OBLIGATOIRE=false;$('cle').hidden=true;$('cleCorps').innerHTML='';majCompte();
+    if(neuf)msg('Deuxième clé enregistrée : elle sera demandée à chaque connexion.');
+    onglet='attente';await charger();
+  }catch(x){if(SESSION){$('cleErr').textContent=x.message;const k=$('cleCode');if(k){k.value='';k.focus()}}}
+  finally{if(bt&&bt.isConnected)bt.disabled=false}};
 async function equipe(route,corps){
   const r=await fetch(CFG.lieux+'/v1/equipe/'+route,{method:'POST',headers:{'content-type':'application/json',authorization:'Bearer '+await jeton()},body:JSON.stringify(corps)});
   const j=await r.json().catch(()=>null);
   if(r.status===401){deconnecter();throw new Error('Session expirée : reconnectez-vous.')}
+  if(r.status===403&&j&&j.erreur&&j.erreur.code==='DOUBLE_CLE_REQUISE')etapeCle(true);          /* le service exige la deuxième clé */
   if(!r.ok)throw new Error(j&&j.erreur?j.erreur.message:'Erreur '+r.status);
   return j;
 }
@@ -407,7 +496,7 @@ $('ville').onchange=()=>{location.search='?ville='+encodeURIComponent($('ville')
   try{const r=await fetch(VI.dossier+'lieux.json',{cache:'no-cache'});STATIQUE=r.ok?((await r.json()).lieux||[]):[]}catch(e){STATIQUE=[]}
   if(!SESSION)onglet='osm';
   creerCarte();
-  if(SESSION)charger();else rendre();
+  if(SESSION&&(niveau()==='aal2'||lireS('itina-geo-cle-plus-tard')))charger();else{rendre();if(SESSION)etapeCle()}
 })();
 window.__gestion={get DONNEES(){return DONNEES},get OSM(){return OSM},fabriquer};
 })();
