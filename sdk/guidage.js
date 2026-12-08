@@ -1111,11 +1111,13 @@ function ouvrir(conteneur, ref, adresse, opts) {
 }
 
 /* ---------- crédits de la carte (règles d'OpenStreetMap de 2021, et d'Esri) ----------
-   À l'ouverture : les crédits complets, lisibles (12 px), avec leurs liens. Ils se replient tout seuls après 5 secondes,
-   ou dès qu'on déplace, zoome ou touche la carte ; il reste un bouton rond (i) dans le coin, et « Esri » tant que son fond
-   est affiché. Le bouton (i) les rouvre ; un nouvel appui, un appui sur la carte ou Échap les replient.
+   À l'ouverture : les crédits complets, lisibles (12 px), avec leurs liens. Ils se replient tout seuls, ou dès qu'on
+   déplace, zoome ou touche la carte ; il reste un bouton rond (i) dans le coin, et la mention courte (« © OpenStreetMap ·
+   Esri ») tant que le fond est affiché. Le bouton (i) les rouvre ; un nouvel appui, un appui sur la carte ou Échap les replient.
+   Repli tout seul : après 1 seconde quand la mention courte nomme OpenStreetMap (elle reste visible, la mention n'est donc
+   jamais cachée) ; sinon après 5 secondes, le délai que les règles d'OpenStreetMap acceptent pour une mention repliée.
    credits(carte, { lignes: () => [[titre, html], …], court: () => 'texte visible replié', coin: 'bottom-left',
-                    delai: 5000, attendre: false, tout: () => … })
+                    delai: (1000 ou 5000, voir ci-dessus), attendre: false, tout: () => … })
    attendre : la minuterie ne part qu'à l'appel de demarrer() (quand la carte devient visible).
    Les textes viennent du code de l'appli, jamais de l'utilisateur : ils peuvent contenir des liens. */
 const LIEN = (u, t) => '<a href="' + u + '" target="_blank" rel="noopener noreferrer">' + t + '</a>';
@@ -1148,7 +1150,7 @@ function credits(map, o) {
   o = o || {};
   if (!map || typeof document === 'undefined') return null;
   if (!document.getElementById('cr-style')) { const st = document.createElement('style'); st.id = 'cr-style'; st.textContent = CR_CSS; document.head.appendChild(st); }
-  const id = 'cr-' + (++crN), delai = o.delai == null ? 5000 : +o.delai;
+  const id = 'cr-' + (++crN);
   const coin = o.coin || 'bottom-left';
   const el = document.createElement('div'); el.className = 'maplibregl-ctrl cr ouvert' + (/^top/.test(coin) ? ' cr-haut' : '') + (o.classe ? ' ' + o.classe : '');
   el.innerHTML = '<div class="cr-liste" id="' + id + '" role="region" aria-label="Crédits de la carte"></div><div class="cr-pied"><button type="button" class="cr-i" aria-controls="' + id + '" aria-expanded="true" aria-label="Afficher les crédits de la carte"><span aria-hidden="true">i</span></button><span class="cr-court" hidden></span></div>';
@@ -1169,7 +1171,9 @@ function credits(map, o) {
     if (c !== vuC) { vuC = c; court.textContent = c; court.hidden = !c; }
   };
   const ouvrir = () => { clearTimeout(t); t = null; lance = true; maj(); poser(true); };
-  const demarrer = () => { if (!lance && !t && ouvert) t = setTimeout(replier, delai); };
+  /* 1 s si « © OpenStreetMap… » reste affiché à côté du (i), sinon 5 s (règles d'OpenStreetMap de 2021) */
+  const delai = () => o.delai != null ? +o.delai : (vuC && /OpenStreetMap/.test(vuC) ? 1000 : 5000);
+  const demarrer = () => { if (!lance && !t && ouvert) t = setTimeout(replier, delai()); };
   bt.addEventListener('click', e => { e.preventDefault(); if (ouvert) replier(); else ouvrir(); });
   /* un appui sur les crédits ne doit ni bouger la carte ni la toucher */
   ['click', 'dblclick', 'mousedown', 'pointerdown', 'touchstart', 'wheel', 'contextmenu'].forEach(n => el.addEventListener(n, e => e.stopPropagation(), { passive: true }));
