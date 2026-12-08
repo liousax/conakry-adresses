@@ -18,6 +18,7 @@ Plan d'adressage **provisoire** de la Guinée, pour les applis de livraison et d
 | `atelier.html` | responsable du projet | Fabrique le référentiel de toute la ville depuis OpenStreetMap |
 | `gestion-lieux.html` | équipe Itina Geo | **Lieux** : vérifier les établissements enregistrés depuis la carte (publier, refuser, appliquer une modification, signalements), charger les lieux d'OpenStreetMap et fabriquer `data/<ville>/lieux.json` |
 | `studio.html` | responsable du projet, communes | **Itina Geo · Studio** : carte, adresses, guidage, noms des rues, limites des communes et génération, sur un seul écran, même sans internet |
+| `guides/installer-android.pdf`, `guides/installer-iphone.pdf` | testeurs | Guides pour installer Itina Geo sur l'écran d'accueil : Android avec Chrome, iPhone avec Safari (liens à envoyer avec celui de la carte) |
 
 ## Noms des rues
 
