@@ -1,0 +1,35 @@
+# Branche d'essai, temporaire : photographie la carte de Kaloum avant (fond Esri, branche main) et après (fond OpenFreeMap),
+# sur un serveur de GitHub qui, lui, peut joindre les serveurs de tuiles. Les captures sont ajoutées à cette même branche.
+name: Captures du fond de carte (essai)
+on:
+  push:
+    branches: [captures-fond]
+permissions:
+  contents: write
+jobs:
+  captures:
+    runs-on: ubuntu-latest
+    timeout-minutes: 25
+    steps:
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683  # v4.2.2
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683  # v4.2.2
+        with:
+          ref: main
+          path: avant
+      - name: Outils
+        run: |
+          pip install --quiet playwright==1.48.0
+          python -m playwright install --with-deps chromium
+      - name: Captures
+        run: |
+          python3 -m http.server 8000 --bind 127.0.0.1 --directory . > /dev/null 2>&1 &
+          python3 -m http.server 8001 --bind 127.0.0.1 --directory avant > /dev/null 2>&1 &
+          sleep 2
+          python3 outils/captures-fond.py
+      - name: Envoi des captures sur cette branche
+        run: |
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add captures
+          git commit -m "Captures du fond de carte (essai)"
+          git push
