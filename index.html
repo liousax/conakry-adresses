@@ -2,7 +2,7 @@
 <html lang="fr">
 <head>
 <meta charset="utf-8">
-<meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' 'sha256-NFKYXczPNvutUIV6wnnQyfD9SWZj7FU3vL9uxPOGpcQ=' 'sha256-iZXt6wmMRPJL2MlhEXCB16qm9dU+qoqxIxYqf/A9Dtk='; style-src 'self' 'unsafe-inline' https://fonts.googleapis.com; font-src 'self' https://fonts.gstatic.com; img-src 'self' data: blob: https://server.arcgisonline.com https://*.supabase.co; connect-src 'self' https://server.arcgisonline.com https://*.supabase.co; worker-src 'self' blob:; child-src blob:; object-src 'none'; base-uri 'none'; form-action 'none'">
+<meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' 'sha256-NFKYXczPNvutUIV6wnnQyfD9SWZj7FU3vL9uxPOGpcQ=' 'sha256-kxrRjeVSvzdZoOnzcBV5DlP7UnnadIj/xcFhdnQvL8w='; style-src 'self' 'unsafe-inline' https://fonts.googleapis.com; font-src 'self' https://fonts.gstatic.com; img-src 'self' data: blob: https://server.arcgisonline.com https://*.supabase.co; connect-src 'self' https://tiles.openfreemap.org https://server.arcgisonline.com https://*.supabase.co; worker-src 'self' blob:; child-src blob:; object-src 'none'; base-uri 'none'; form-action 'none'">
 <meta name="referrer" content="strict-origin-when-cross-origin">
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
 <meta name="theme-color" content="#12a05c">
@@ -747,16 +747,17 @@ const SANS_FOND=!!window.ITINA_SANS_FOND,DEMO=!!window.ITINA_DEMO;
 /* police Inter : demandée après le premier affichage, pour ne pas le retarder sur un réseau lent (gardée ensuite pour le hors ligne) */
 (()=>{const l=document.createElement('link');l.rel='stylesheet';l.href='https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&display=swap';document.head.appendChild(l)})();
 const ESRI='https://server.arcgisonline.com/ArcGIS/rest/services/';
-const tuilesPlan=()=>[ESRI+'Canvas/'+(themeEffectif()==='dark'?'World_Dark_Gray_Base':'World_Light_Gray_Base')+'/MapServer/tile/{z}/{y}/{x}'];
+/* fond « plan » : OpenFreeMap (eau, verdure, routes ; ni noms ni bâtiments), jour ou nuit. Le satellite reste celui d'Esri. */
+const FOND=window.GuidageConakry&&GuidageConakry.fond;
 const GLYPHES=window.ITINA_GLYPHES||new URL('glyphs/{fontstack}/{range}.pbf',location.href).href.replace('%7Bfontstack%7D','{fontstack}').replace('%7Brange%7D','{range}');
 const CLE_VUE='conakry-carte-vue'+(VILLE==='conakry'?'':'-'+VILLE);
 let vue=null;try{const v=JSON.parse(localStorage.getItem(CLE_VUE)||'null'),n=x=>typeof x==='number'&&isFinite(x);
   if(v&&n(v.lat)&&n(v.lng)&&n(v.z)&&Math.abs(v.lat)<85&&Math.abs(v.lng)<=180&&v.z>=14&&v.z<=22)vue={lat:v.lat,lng:v.lng,z:v.z,b:n(v.b)?v.b:0,p:n(v.p)?Math.min(Math.max(v.p,0),60):0};else localStorage.removeItem(CLE_VUE)}catch(e){}
 const map=(()=>{try{return new maplibregl.Map({container:'map',attributionControl:false,maxPitch:60,
   style:{version:8,glyphs:GLYPHES,
-    sources:SANS_FOND?{}:{plan:{type:'raster',tiles:tuilesPlan(),tileSize:256,maxzoom:16,attribution:'Fond © Esri'},
+    sources:SANS_FOND?{}:{...(FOND?{ofm:FOND.source()}:{}),
       sat:{type:'raster',tiles:[ESRI+'World_Imagery/MapServer/tile/{z}/{y}/{x}'],tileSize:256,maxzoom:18,attribution:'Images © Esri, Maxar'}},
-    layers:[{id:'bg',type:'background',paint:{'background-color':css('--paper')}}].concat(SANS_FOND?[]:[{id:'plan',type:'raster',source:'plan',paint:{'raster-opacity':.5}},{id:'sat',type:'raster',source:'sat',layout:{visibility:'none'}}])},
+    layers:[{id:'bg',type:'background',paint:{'background-color':css('--paper')}}].concat(SANS_FOND?[]:(FOND?FOND.couches(themeEffectif()==='dark',!REG.sat):[]).concat([{id:'sat',type:'raster',source:'sat',layout:{visibility:'none'}}]))},
   center:vue?[vue.lng,vue.lat]:[-13.62,9.60],zoom:vue?vue.z:11,bearing:vue?vue.b:0,pitch:vue?vue.p:0,
   locale:{'NavigationControl.ZoomIn':'Zoomer','NavigationControl.ZoomOut':'Dézoomer','NavigationControl.ResetBearing':'Remettre le nord en haut','AttributionControl.ToggleAttribution':'Sources','Popup.Close':'Fermer'}})}catch(e){return null}})();
 if(!map){erreurDemarrage('La carte ne peut pas s\'afficher ici','Ce navigateur ne peut pas dessiner la carte : WebGL y est indisponible ou désactivé. Essayez Chrome, Safari ou Edge à jour, activez l\'accélération matérielle dans ses réglages, ou ouvrez Itina Geo sur un autre appareil.');return}
@@ -768,8 +769,8 @@ const lignesCredits=()=>{let bat=false;try{bat=!!BATI.index}catch(e){}
   return [['Rues',CR.OSM],['Noms de rues','Itina Geo, plan provisoire']]
     .concat(bat?[['Bâtiments',CR.lien('https://sites.research.google/open-buildings/','Google Open Buildings')+', '+CR.lien('https://creativecommons.org/licenses/by/4.0/deed.fr','CC BY 4.0')]]:[])
     .concat([['Limites des communes',CR.lien('https://www.geoboundaries.org','geoBoundaries')+' (PAM, OCHA), '+CR.lien('https://creativecommons.org/licenses/by/3.0/igo/deed.fr','CC BY 3.0 IGO')]])
-    .concat(SANS_FOND?[]:[['Fond de carte',CR.esri(!!REG.sat)]])};
-const CREDITS=CR?CR(map,{lignes:lignesCredits,court:()=>SANS_FOND?'':'© OpenStreetMap · Esri',attendre:true,coin:'top-left',tout:()=>ouvrirParam('apropos')})
+    .concat(SANS_FOND?[]:[['Fond de carte',REG.sat?CR.esri(true):CR.OFM]])};
+const CREDITS=CR?CR(map,{lignes:lignesCredits,court:()=>SANS_FOND||!REG.sat?'':'© OpenStreetMap · Esri',attendre:true,coin:'top-left',tout:()=>ouvrirParam('apropos')})
   :(map.addControl(new maplibregl.AttributionControl({compact:true,customAttribution:'Rues © <a href="https://www.openstreetmap.org/copyright" target="_blank" rel="noopener noreferrer">OpenStreetMap</a> · plan provisoire'}),'bottom-left'),null);
 const montrerCredits=()=>{if(CREDITS&&$('status').hidden&&!BV.ouvert)CREDITS.demarrer()};
 /* page « À propos et crédits » (Réglages) : toutes les sources et leurs licences */
@@ -778,7 +779,7 @@ const pageCredits=()=>{if(!CR)return'<p class="hint" style="margin:0">Rues © co
 <li><b>Noms de rues</b> : Itina Geo, plan provisoire. Les noms proposés restent des propositions : nommer les rues revient aux communes et à l’État.</li>
 <li><b>Bâtiments</b> : ${L('https://sites.research.google/open-buildings/','Google Open Buildings')} v3 (images de 2023), licence ${L('https://creativecommons.org/licenses/by/4.0/deed.fr','CC BY 4.0')}. Données modifiées : bâtiments de confiance 0,7 ou plus, à moins de 250 m d’une rue, contours arrondis à environ 1 m.</li>
 <li><b>Limites des communes</b> : ${L('https://www.geoboundaries.org','geoBoundaries')}, d’après le PAM et OCHA (2023), licence ${L('https://creativecommons.org/licenses/by/3.0/igo/deed.fr','CC BY 3.0 IGO')}.</li>
-<li><b>Fond de carte</b> : Powered by ${L('https://www.esri.com','Esri')}. Plan : ${CR.ESRI.plan}. Satellite : ${CR.ESRI.satellite}.</li>
+<li><b>Fond de carte</b> : plan ${L('https://openfreemap.org','OpenFreeMap')} © ${L('https://openmaptiles.org','OpenMapTiles')} (dessin sous licence ${L('https://creativecommons.org/licenses/by/4.0/deed.fr','CC BY 4.0')}), données © ${L('https://www.openstreetmap.org/copyright','OpenStreetMap')}. Satellite : Powered by ${L('https://www.esri.com','Esri')}, ${CR.ESRI.satellite}.</li>
 <li><b>Logiciels</b> : ${L('https://maplibre.org','MapLibre GL JS')} (licence BSD-3), qrcode-generator (licence MIT). Polices : Saira et Noto Sans (licence SIL OFL).</li></ul>`};
 map.addControl(new maplibregl.NavigationControl({visualizePitch:true,showZoom:false}),'bottom-right');
 $('fabPlus').onclick=()=>map.zoomIn({duration:250});$('fabMoins').onclick=()=>map.zoomOut({duration:250});
@@ -833,11 +834,11 @@ function addLayers(){
   peindre();
 }
 /* ---------- fond de secours, dessiné avec nos propres données ----------
-   Le fond gris d'Esri ne vient pas toujours : dans la version d'essai (l'hébergeur refuse les images d'autres sites), ou hors connexion.
+   Le fond de carte (OpenFreeMap) ne vient pas toujours : dans la version d'essai (l'hébergeur refuse les images d'autres sites), ou hors connexion.
    Sans lui, le plan flottait sur une couleur unie. Désormais, sous le plan : la Guinée en couleur « terre » (334 communes,
    limites geoBoundaries de data/guinee.json, déjà gardé pour le hors-ligne), le reste en couleur « hors Guinée » (mer, pays voisins),
    les limites des communes, les chefs-lieux des 34 préfectures, les sous-préfectures et l'océan.
-   Sur le site, ce fond reste dessous et le fond Esri semi-transparent se pose dessus. Près des rues (zoom 14 et plus), il s'efface. */
+   Sur le site, ce fond reste dessous et le fond OpenFreeMap (eau, verdure, routes) se pose dessus. Près des rues (zoom 14 et plus), il s'efface. */
 let GN_OK=false;
 function fondLocal(){
   fetch('data/guinee.json').then(r=>r.ok?r.json():null).then(j=>{
@@ -863,7 +864,7 @@ function fondLocal(){
     point([9.1,-14.6],{t:'o',n:'Océan Atlantique',z:0});point([9.36,-13.93],{t:'o',n:'Océan Atlantique',z:1});
     map.addSource('gn',{type:'geojson',data:FC(terre),tolerance:.4});map.addSource('gn-noms',{type:'geojson',data:FC(noms)});
     const F=['NotoSansMedium'],L=(o,av)=>map.addLayer(o,av);
-    L({id:'gn-terre',type:'fill',source:'gn',paint:{'fill-antialias':false}},map.getLayer('plan')?'plan':'zones');
+    L({id:'gn-terre',type:'fill',source:'gn',paint:{'fill-antialias':false}},(FOND&&FOND.ids(map)[0])||(map.getLayer('sat')?'sat':'zones'));
     L({id:'gn-lim',type:'line',source:'gn',maxzoom:12.5,filter:['!=',['get','c'],VILLE],paint:{'line-width':[...z,6,.4,11,1],'line-dasharray':[3,2],'line-opacity':.5}},'zones');
     map.addSource('routes-pays',{type:'geojson',data:FC(),tolerance:.5});
     const larg=(a,b,c2,d)=>['match',['get','h'],0,a,1,b,2,c2,d],fondu=['interpolate',['linear'],['zoom'],4,['case',['==',['get','h'],3],0,['==',['get','h'],2],.6,1],6,['case',['==',['get','h'],3],0,1],7.5,1,11.2,1,12.4,0];
@@ -1042,7 +1043,7 @@ function peindre(){
   for(const id of['noms-p','noms','noms-m','nums','quartiers','communes'])p(id,'text-halo-color',css('--halo'));
   p('nums','text-color',['case',['==',['get','i'],1],css('--quartier'),css('--text')]);
   p('quartiers','text-color',css('--quartier'));p('communes','text-color',css('--fg'));
-  const src=map.getSource('plan');if(src&&src.setTiles&&themePeint!==themeEffectif()){themePeint=themeEffectif();src.setTiles(tuilesPlan())}
+  if(FOND&&!SANS_FOND&&map.getLayer('sat')&&themePeint!==themeEffectif()){themePeint=themeEffectif();FOND.poser(map,themePeint==='dark','sat',!REG.sat)}
   if(typeof dessinerEtabs==='function')dessinerEtabs();
 }
 let themePeint=themeEffectif();
@@ -1137,7 +1138,7 @@ function tramway(){
 }
 function appliquerAffichage(){
   if(!ref||!map.getLayer('voies'))return;
-  vis('sat',REG.sat);vis('plan',!REG.sat);$('fabSat').setAttribute('aria-pressed',REG.sat?'true':'false');
+  vis('sat',REG.sat);if(FOND&&!SANS_FOND)FOND.voir(map,!REG.sat);try{CREDITS&&CREDITS.maj()}catch(e){}$('fabSat').setAttribute('aria-pressed',REG.sat?'true':'false');
   if(REG.grille)grille();vis('grille',REG.grille);vis('carreaux',REG.grille);
   if(REG.circ)circulation();vis('sens',REG.circ);vis('sens-l',REG.circ);
   vis('zones',REG.lim);
@@ -1779,6 +1780,8 @@ function rendreParam(ouvert){
   const ins=$('pInstaller');if(ins)ins.onclick=async()=>{try{installer.prompt();await installer.userChoice}catch(e){}installer=null;rendreParam('horsligne')};
   if(ouvert){const d=P.querySelector(`[data-r="${ouvert}"]`);if(d)setTimeout(()=>d.scrollIntoView({block:'start'}),30)}
 }
+/* fond OpenFreeMap qui n'a pas pu se charger (pas de réseau à l'ouverture) : nouvel essai dès que la connexion revient */
+addEventListener('online',()=>{try{if(FOND&&!SANS_FOND&&map.getLayer('sat'))FOND.relancer(map,themeEffectif()==='dark','sat',!REG.sat)}catch(e){}});
 /* le thème automatique suit l'heure et le téléphone */
 matchMedia('(prefers-color-scheme: dark)').addEventListener('change',()=>{if(REG.theme==='auto'){poserTheme();peindre()}});
 setInterval(()=>{if(REG.theme!=='auto')return;const avant=document.documentElement.dataset.theme;if(poserTheme()!==avant)peindre()},60000);
@@ -3018,7 +3021,8 @@ CA.charger({base:VI.dossier,progres:progresPlan}).then(r=>{
     chargerConnect().then(async()=>{if(GL)await chargerEtabs();partageDemarrer()});
     chargerBatiments();                                   /* bâtiments publiés pour cette ville, s'il y en a */
   };
-  const essai=()=>{if(map.isStyleLoaded())go();else setTimeout(essai,80)};essai();
+  /* le style est prêt : on n'attend pas les tuiles du fond de carte (sans réseau, sa description ne vient jamais et la carte resterait bloquée) */
+  const essai=()=>{if(map.getLayer('bg'))go();else setTimeout(essai,80)};essai();
 }).catch(e=>{
   if(deMemoire){try{localStorage.removeItem(VILLE_MEMO)}catch(x){}if(window.ITINA_DEMO)location.reload();else location.replace('./?ville=conakry');return}
   const absent=/\(404\)/.test(e&&e.message||'');
