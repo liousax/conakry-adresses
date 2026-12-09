@@ -18,7 +18,7 @@ jobs:
           path: avant
       - name: Outils
         run: |
-          pip install --quiet playwright==1.48.0
+          pip install --quiet --upgrade playwright   # dernière version : celle de 2024 ne compile pas avec le Python 3.14 du serveur
           python -m playwright install --with-deps chromium
       - name: Captures
         run: |
