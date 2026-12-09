@@ -4,10 +4,11 @@ L'édition française d'Itina Geo : la carte de navigation d'Itina, sur les donn
 
 - **Adresses** : la Base Adresse Nationale (BAN), par le service de géocodage de la Géoplateforme de l'IGN (`data.geopf.fr/geocodage`), sans clé. Les lieux (gares, aéroports, mairies…) viennent du même service (index `poi`).
 - **Itinéraires** : le service de calcul d'itinéraire de la Géoplateforme (`data.geopf.fr/navigation/itineraire`, ressource `bdtopo-osrm`, BD TOPO de l'IGN), en voiture et à pied, le plus rapide et le plus court. En secours, pour la voiture seulement, le serveur de démonstration OSRM (données OpenStreetMap).
-- **Guidage** : comme Waze et Coyote. La position GPS suit le trajet, le bandeau donne la prochaine manœuvre et la suivante, l'heure d'arrivée et le temps restant, la voix annonce en français (loin, à mi-distance, juste avant). Un nouvel itinéraire se calcule tout seul quand on s'écarte du trajet. L'écran reste allumé pendant le guidage.
+- **Guidage** : comme Waze et Coyote. La position GPS suit le trajet, le bandeau donne la prochaine manœuvre et la suivante, l'heure d'arrivée et le temps restant, la voix annonce en français (loin, à mi-distance, juste avant). Un nouvel itinéraire se calcule tout seul quand on s'écarte du trajet. L'écran reste allumé pendant le guidage. Si l'IGN n'envoie pas la consigne d'une étape, le virage est déduit du tracé (angle entre les deux tronçons).
+- **Compteur de vitesse** : sur l'écran d'accueil quand le GPS suit la position (comme Itina Geo Guinée), et pendant le guidage en voiture.
 - **Noms des rues** : les noms de la BD TOPO (« R DE VAUGIRARD ») sont remis en forme (« Rue de Vaugirard »).
 - **Dernier mètre** : entrées, bâtiments et escaliers, accès parking, endroits où s'arrêter, points de prise en charge et de remise. Ils s'affichent sur la carte à partir du zoom de la rue et à l'arrivée.
-- **Fonds de carte** : plan OpenFreeMap (données OpenStreetMap, jour et nuit), Plan IGN, photographies aériennes de l'IGN.
+- **Fonds de carte** : plan OpenFreeMap (données OpenStreetMap, jour et nuit), Plan IGN, photographies aériennes de l'IGN. Si OpenFreeMap ne répond pas, la carte s'ouvre quand même : le trajet se dessine et les autres fonds restent disponibles.
 
 La page ne marche que sur un vrai site en https (GitHub Pages par exemple) : le GPS et les services de l'IGN y sont permis. Dans l'aperçu de Claude, la carte, le GPS et les services sont bloqués.
 
@@ -22,6 +23,8 @@ La page ne marche que sur un vrai site en https (GitHub Pages par exemple) : le 
 Elle reprend des fichiers du dossier parent : `../lib/maplibre-gl.js` (MapLibre GL JS 4.7.1), `../fonts/saira.woff2`, `../glyphs/NotoSansMedium/` et les icônes `../geo-icone*`.
 
 Lien d'une adresse : `…/france/#@48.856600,2.352200` ouvre l'adresse officielle la plus proche de ce point.
+
+Itina Geo Guinée propose cette édition quand la position du téléphone est en France (bouton dans l'accueil, lien dans le menu des villes, fiche « Où suis-je ? »).
 
 ## Sécurité
 

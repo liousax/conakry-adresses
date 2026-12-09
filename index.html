@@ -2,7 +2,7 @@
 <html lang="fr">
 <head>
 <meta charset="utf-8">
-<meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' 'sha256-NFKYXczPNvutUIV6wnnQyfD9SWZj7FU3vL9uxPOGpcQ=' 'sha256-kxrRjeVSvzdZoOnzcBV5DlP7UnnadIj/xcFhdnQvL8w='; style-src 'self' 'unsafe-inline' https://fonts.googleapis.com; font-src 'self' https://fonts.gstatic.com; img-src 'self' data: blob: https://server.arcgisonline.com https://*.supabase.co; connect-src 'self' https://tiles.openfreemap.org https://server.arcgisonline.com https://*.supabase.co; worker-src 'self' blob:; child-src blob:; object-src 'none'; base-uri 'none'; form-action 'none'">
+<meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' 'sha256-NFKYXczPNvutUIV6wnnQyfD9SWZj7FU3vL9uxPOGpcQ=' 'sha256-0pIxtRTP1MNCCDh1nS17cwi3xNA3A0NduVXSKG4aNGo='; style-src 'self' 'unsafe-inline' https://fonts.googleapis.com; font-src 'self' https://fonts.gstatic.com; img-src 'self' data: blob: https://server.arcgisonline.com https://*.supabase.co; connect-src 'self' https://tiles.openfreemap.org https://server.arcgisonline.com https://*.supabase.co; worker-src 'self' blob:; child-src blob:; object-src 'none'; base-uri 'none'; form-action 'none'">
 <meta name="referrer" content="strict-origin-when-cross-origin">
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
 <meta name="theme-color" content="#12a05c">
@@ -1170,6 +1170,7 @@ function accueil(){
   const rec=LIEUX.recents.slice(0,3);
   const nb=ref?(()=>{const nv=ref.voies.length,nq=ref.quartiers.length;return `${nv.toLocaleString('fr-FR')} rues · ${nq} quartiers`})():'';
   montrer(`<div class="salut">${salut}</div><div class="info" style="margin-top:2px">Où allez-vous${VI?' à '+esc(VI.nom):''} ?</div>
+    ${(()=>{const p=mePos&&Date.now()-mePosT<600000?mePos:lireMoi();return p&&enFrance(p.lat,p.lng)?LIEN_FRANCE:''})()}
     <div class="raccourcis">${raccourci('domicile',LIEUX.domicile)}${raccourci('travail',LIEUX.travail)}</div>
     ${rec.length?`<h3>Récemment</h3><ul class="liste">${rec.map((o,i)=>`<li><button type="button" class="ligne" data-recent="${i}"><span class="emoji e-histo">${I.histo}</span><span class="tx"><b>${esc(o.t)}</b><small>${esc(o.s)}${esc(nomVilleDe(o))}</small></span>${kmDe(o)}</button></li>`).join('')}</ul>`:''}
     ${DEMO?(demoTrajet()?`<div class="actions" style="margin-top:12px"><button class="bt vert" type="button" id="demoGuidage">${I.aller}Voir le guidage</button></div>`:'')+'<p class="info prov">Version d\'essai : '+(demoTrajet()?'« Voir le guidage » joue un trajet avec une position simulée.':'pour voir le guidage, cherchez une adresse, touchez « Y aller », choisissez un départ sur la carte, puis « Voir le guidage ».')+' Sur le téléphone, Itina Geo vous guide avec le GPS, comme Waze. Les lieux marqués « exemple » sont fictifs : ajoutez le vôtre avec « Ajouter un lieu ».</p>':''}
@@ -2725,9 +2726,32 @@ function station(k){
     <p class="info">Position approximative, à confirmer par une étude.</p><div class="actions"><button class="bt" type="button" id="stBack">Toute la ligne</button></div>`,'tram');
   $('stBack').onclick=tramCarte;
 }
+/* position en France métropolitaine ou en Corse (contour simplifié, à une dizaine de kilomètres près) : Itina Geo France y est faite pour ça */
+const FR_CONTOUR=[[2.54,51.09],[2.88,50.69],[3.25,50.7],[3.3,50.52],[3.6,50.48],[4.1,50.35],[4.85,50.15],[5.0,49.78],[5.76,49.52],[6.1,49.47],[6.37,49.46],[6.73,49.17],[7.1,49.15],[7.94,49.04],[8.23,48.97],[7.59,47.59],[7.0,47.45],[6.45,47.0],[6.1,46.55],[5.97,46.22],[6.15,46.13],[6.3,46.25],[6.55,46.45],[6.8,46.42],[6.95,46.1],[7.04,45.92],[6.86,45.83],[6.88,45.68],[7.18,45.5],[6.9,45.25],[7.0,44.75],[6.9,44.42],[7.72,44.14],[7.53,43.78],[7.0,43.4],[6.2,42.95],[5.4,43.1],[4.3,43.4],[3.4,43.2],[3.17,42.43],[2.7,42.42],[1.79,42.5],[1.73,42.65],[1.45,42.62],[0.7,42.85],[0,42.7],[-0.75,42.95],[-1.4,43.05],[-1.9,43.4],[-1.45,44.6],[-1.6,46.0],[-2.4,46.7],[-2.7,47.3],[-3.5,47.5],[-4.5,47.7],[-5.2,48.0],[-5.2,48.5],[-4.6,48.8],[-3.6,48.95],[-2.0,48.75],[-1.65,48.75],[-1.75,49.2],[-1.9,49.72],[-1.2,49.75],[-1.1,49.4],[0.1,49.5],[0.2,49.75],[1.08,49.93],[1.55,50.25],[1.6,50.73],[1.85,50.97],[2.1,51.03]];
+function enFrance(lat,lng){
+  if(!isFinite(lat)||!isFinite(lng))return false;
+  if(lng>=8.5&&lng<=9.6&&lat>=41.33&&lat<=43.03)return true;
+  let dedans=false;for(let i=0,j=FR_CONTOUR.length-1;i<FR_CONTOUR.length;j=i++){const [xi,yi]=FR_CONTOUR[i],[xj,yj]=FR_CONTOUR[j];if((yi>lat)!==(yj>lat)&&lng<(xj-xi)*(lat-yi)/(yj-yi)+xi)dedans=!dedans}
+  return dedans;
+}
+const LIEN_FRANCE=`<div class="actions"><a class="bt vert" href="france/" id="aFrance">🇫🇷 En France : Itina Geo France</a></div>`;
+/* position refusée : le téléphone ne repose plus la question, seule la personne peut la débloquer dans ses réglages */
+const IOS=/iPhone|iPad|iPod/.test(navigator.userAgent)||(navigator.platform==='MacIntel'&&navigator.maxTouchPoints>1),ANDROID=/Android/i.test(navigator.userAgent);
+const AIDE_POSITION=IOS?'Sur iPhone : Réglages › Confidentialité et sécurité › Service de localisation (activé) › Sites web Safari : « Lorsque l\u2019app est active », avec Position exacte. Puis Réglages › Apps › Safari (ou Réglages › Safari) › Position : « Autoriser ». Rouvrez ensuite l\u2019appli.'
+  :ANDROID?'Sur Android : touchez l\u2019icône à gauche de l\u2019adresse (ou ⋮ › Paramètres › Paramètres des sites), puis autorisez la localisation pour ce site. Vérifiez aussi que la localisation du téléphone est activée.'
+  :'Autorisez la localisation pour ce site dans les réglages du navigateur, puis réessayez.';
+function positionRefusee(){
+  montrer(`<div class="sur ici">Votre position${FERMER}</div><h2>Localisation refusée</h2>
+    <p class="l2">Le téléphone ne donne pas votre position à Itina Geo, et il ne repose plus la question une fois qu'elle a été refusée.</p>
+    <p class="info">${esc(AIDE_POSITION)}</p>
+    <div class="actions"><button type="button" class="bt vert" id="posRe">Réessayer</button></div>`,'ailleurs');
+  $('posRe').onclick=()=>{ouSuisJe();suivreMoi()};
+}
 function horsZone(p){
   const proche=(VLIST||[]).filter(v=>v&&v.code!==VILLE&&aVille(v.code)&&Array.isArray(v.centre)&&isFinite(v.centre[0])&&isFinite(v.centre[1])).map(v=>({v,d:distLL([p.lat,p.lng],v.centre)})).sort((x,y)=>x.d-y.d)[0];
   map.easeTo({center:[p.lng,p.lat],zoom:Math.min(Math.max(map.getZoom(),12),15),duration:600});
+  if(enFrance(p.lat,p.lng)){pin&&pin.remove();montrer(`<div class="sur ici">Vous êtes ici${FERMER}</div><h2>Vous êtes en France</h2>
+    <p class="l2">Cette carte couvre la Guinée. Pour les adresses officielles et le guidage en France, ouvrez Itina Geo France.</p>${LIEN_FRANCE}`,'ailleurs');return}
   if(!proche||proche.d>25000){toast('Vous n\'êtes pas dans la zone de '+VI.nom+' : cette carte couvre '+VI.nom+' seulement.');return}
   pin&&pin.remove();
   const nom=esc(VILLES[proche.v.code].nom);
@@ -2751,7 +2775,7 @@ function localiser(f){
   if(!ref){toast('Le plan se charge encore : réessayez dans un instant.');return}
   toast('Recherche de votre position…');
   navigator.geolocation.getCurrentPosition(p=>{setMe(p);$('toast').hidden=true;f()},
-    err=>toast(err.code===1?'Localisation refusée : autorisez-la pour ce site dans les réglages du navigateur, puis réessayez.':'Position introuvable : réessayez à découvert, loin des murs.'),{enableHighAccuracy:true,timeout:20000,maximumAge:0});
+    err=>{if(err.code===1){$('toast').hidden=true;positionRefusee()}else toast('Position introuvable : réessayez à découvert, loin des murs.')},{enableHighAccuracy:true,timeout:20000,maximumAge:0});
 }
 function ouSuisJe(){localiser(()=>{const a=ref.adresse(mePos.lat,mePos.lng);if(a)showAddress(a,'gps');else horsZone(mePos)})}
 $('fabLoc').onclick=()=>{if(mePos&&Date.now()-mePosT<60000){SUIVI.actif=true;if(SUIVI.id==null)suivreMoi();centrerMoi(true);return}ouSuisJe();suivreMoi()};
@@ -2761,7 +2785,7 @@ $('fabLoc').onclick=()=>{if(mePos&&Date.now()-mePosT<60000){SUIVI.actif=true;if(
    - la carte suit tant que l'on ne la déplace pas soi-même (le bouton de position la recentre) ;
    - en bas : le nom de la rue où l'on est et la vitesse (celle du GPS, sinon estimée d'après les deux dernières positions) ;
    - dans une autre ville publiée que celle ouverte d'office (mémoire, défaut), son plan s'ouvre. */
-const CLE_MOI='itina-geo-moi',SUIVI={id:null,actif:false,zoomer:true,prec:null,tGarde:0,ville:false,premier:true};
+const CLE_MOI='itina-geo-moi',SUIVI={id:null,actif:false,zoomer:true,prec:null,tGarde:0,ville:false,premier:true,fr:false};
 const lireMoi=()=>{try{const v=JSON.parse(localStorage.getItem(CLE_MOI)||'null');return v&&isFinite(v.lat)&&isFinite(v.lng)&&Date.now()-v.t<12*3600e3?v:null}catch(e){return null}};
 function centrerMoi(zoomer){if(!mePos)return;map.easeTo({center:[mePos.lng,mePos.lat],zoom:zoomer?Math.max(map.getZoom(),17):map.getZoom(),padding:marges(),duration:zoomer?800:500})}
 function vitesseMoi(p){
@@ -2792,7 +2816,8 @@ function suivreMoi(){
     if(SUIVI.premier){SUIVI.premier=false;if(!VILLE_IMPLICITE&&!ref.quartierDe(mePos.lat,mePos.lng))SUIVI.actif=false}
     if(SUIVI.ville){SUIVI.ville=false;const k=villeDuPoint(mePos.lat,mePos.lng);
       if(k&&k!==VILLE&&(VLIST||[]).some(v=>v&&v.code===k)){toast('Vous êtes à '+VILLES[k].nom+' : ouverture de son plan…');setTimeout(()=>allerVille(k),900);return}
-      if(!ref.quartierDe(mePos.lat,mePos.lng))toast(k&&k!==VILLE?'Le plan de '+VILLES[k].nom+' n\'est pas encore en ligne : la carte vous montre quand même.':'Vous êtes hors des plans d\'Itina Geo : les adresses couvrent la Guinée. Choisissez une ville en haut.')}
+      if(!ref.quartierDe(mePos.lat,mePos.lng))toast(k&&k!==VILLE?'Le plan de '+VILLES[k].nom+' n\'est pas encore en ligne : la carte vous montre quand même.':enFrance(mePos.lat,mePos.lng)?'Vous êtes en France : Itina Geo France est faite pour ça (bouton dans l\'accueil).':'Vous êtes hors des plans d\'Itina Geo : les adresses couvrent la Guinée. Choisissez une ville en haut.')}
+    if(!SUIVI.fr&&enFrance(mePos.lat,mePos.lng)){SUIVI.fr=true;if(!guide&&feuille.dataset.vue==='accueil'&&!$('aFrance'))accueil()}
     if(SUIVI.actif&&!guide&&feuille.dataset.vue==='accueil'){centrerMoi(SUIVI.zoomer);SUIVI.zoomer=false}
     majIci();
   },err=>{if(err&&err.code===1){try{navigator.geolocation.clearWatch(SUIVI.id)}catch(x){}SUIVI.id=null;SUIVI.actif=false;majIci()}},{enableHighAccuracy:true,maximumAge:3000,timeout:25000});
@@ -2857,7 +2882,7 @@ function menuVilles(){
   const NATS=window.GuineeMaps&&Array.isArray(window.GuineeMaps.naturelles)?window.GuineeMaps.naturelles:[],nat=k=>{const p=GMP.find(x=>x.code===k);return p?p.naturelle:''};
   const li=v=>`<li><a href="${lienVille(v.code)}"${v.code===VILLE?' aria-current="page"':''}>${esc(VILLES[v.code].nom)}</a></li>`;
   $('villeMenu').innerHTML='<li class="tout"><button type="button" id="vGuinee">'+I.carte+'Toute la Guinée</button></li>'+(NATS.length?NATS.map(n=>{const g=l.filter(v=>nat(v.code)===n.code);return g.length?`<li class="sep" role="presentation">${esc(n.nom)}</li>`+g.map(li).join(''):''}).join('')+l.filter(v=>!nat(v.code)).map(li).join(''):l.map(li).join(''))
-    +(window.ITINA_DEMO?'':'<li class="gm"><a href="guinee-maps.html">Toutes les adresses du pays : Guinée Maps</a></li>');
+    +(window.ITINA_DEMO?'':'<li class="gm"><a href="guinee-maps.html">Toutes les adresses du pays : Guinée Maps</a></li><li class="gm"><a href="france/">🇫🇷 En France : Itina Geo France</a></li>');
   $('vGuinee').onclick=e=>{e.stopPropagation();ouvrirVilles(false);toutLePays()};
   peindre();
 }
