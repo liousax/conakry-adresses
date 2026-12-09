@@ -345,7 +345,27 @@ function lireIGN(j, mode, optim) {
       steps.push({ type: String(ins.type || '').toLowerCase(), mod: String(ins.modifier || ins.modifyer || '').toLowerCase(), exit: fini(+ins.exit) ? +ins.exit : 0, nom: nomEtape(s.attributes && s.attributes.name), dist: (fini(+s.distance) ? +s.distance : 0) * fD, duree: duree(s.duration), g });
     }
   }
+  viragesManquants(steps);
   return construire(steps, ligne(j.geometry), (fini(+j.distance) ? +j.distance : 0) * fD, duree(j.duration), 'IGN', mode, optim);
+}
+/* filet de sécurité : l'IGN n'envoie pas toujours la consigne d'une étape. Le virage se déduit alors de l'angle entre
+   la fin du tronçon précédent et le début du suivant (points pris à une douzaine de mètres du carrefour) */
+function viragesManquants(steps) {
+  const aDouzeMetres = (g, depuisFin) => {
+    const n = g.length, c0 = depuisFin ? g[n - 1] : g[0];
+    for (let k = 1; k < n; k++) { const c = depuisFin ? g[n - 1 - k] : g[k]; if (dist(pt(c0), pt(c)) >= 12) return c; }
+    return depuisFin ? g[0] : g[n - 1];
+  };
+  if (steps[0] && !steps[0].type) steps[0].type = 'depart';
+  for (let k = 1; k < steps.length; k++) {
+    const s = steps[k]; if (s.type) continue;
+    if (k === steps.length - 1 && s.dist < 1) { s.type = 'arrive'; continue; }
+    const a = steps[k - 1].g, j = a[a.length - 1], avant = aDouzeMetres(a, true), apres = aDouzeMetres(s.g, false);
+    if (dist(pt(avant), pt(j)) < 3 || dist(pt(j), pt(apres)) < 3) { s.type = 'new name'; s.mod = 'straight'; continue; }
+    const d = ecartCap(capEntre(pt(avant), pt(j)), capEntre(pt(j), pt(apres))), ad = Math.abs(d), cote = d > 0 ? 'right' : 'left';
+    s.type = ad < 25 ? 'new name' : 'turn';
+    s.mod = ad < 25 ? 'straight' : ad < 60 ? 'slight ' + cote : ad < 135 ? cote : ad < 170 ? 'sharp ' + cote : 'uturn';
+  }
 }
 async function itineraireIGN(a, b, mode, optim, signal) {
   const p = new URLSearchParams({ resource: 'bdtopo-osrm', start: a.lng.toFixed(6) + ',' + a.lat.toFixed(6), end: b.lng.toFixed(6) + ',' + b.lat.toFixed(6), profile: mode === 'pieton' ? 'pedestrian' : 'car', optimization: optim, getSteps: 'true', geometryFormat: 'geojson', distanceUnit: 'meter', timeUnit: 'second', getBbox: 'true' });
@@ -486,8 +506,10 @@ map.addControl(new maplibregl.AttributionControl({ compact: true, customAttribut
 const finChargement = () => { $('status').hidden = true; };
 /* crédits de la carte : lisibles à l'ouverture, repliés après 5 secondes (règles d'OpenStreetMap), le bouton (i) les rouvre */
 function replierCredits() { const a = document.querySelector('.maplibregl-ctrl-attrib.maplibregl-compact'); if (a) { a.removeAttribute('open'); a.classList.remove('maplibregl-compact-show'); } }
-map.once('load', () => setTimeout(replierCredits, 5000));
-map.once('load', finChargement);
+/* le style est prêt dès que ses couches existent. On n'attend pas l'événement « load » : il attend aussi la description
+   des tuiles d'OpenFreeMap, et si OpenFreeMap ne répond pas il n'arrive jamais (plus de trajet, de crédits repliés, de lien) */
+let stylePret = false;
+function quandStylePret(f) { if (map.getLayer('bg')) f(); else setTimeout(() => quandStylePret(f), 80); }
 setTimeout(finChargement, 7000);
 let erreurFond = 0;
 map.on('error', e => {
@@ -517,7 +539,10 @@ function majCouleursTrajet() {
 }
 const FC = f => ({ type: 'FeatureCollection', features: f || [] });
 const ligneFC = c => ({ type: 'Feature', properties: {}, geometry: { type: 'LineString', coordinates: c } });
-map.on('load', () => {
+quandStylePret(() => {
+  stylePret = true;
+  finChargement();
+  setTimeout(replierCredits, 5000);
   map.addSource('route', { type: 'geojson', data: FC() });
   map.addSource('route-alt', { type: 'geojson', data: FC() });
   const zl = (...a) => ['interpolate', ['linear'], ['zoom'], ...a];
@@ -622,6 +647,7 @@ function feuille(html, vue, grande) {
   $('fc').innerHTML = html;
   f.classList.remove('replie'); f.classList.toggle('grande', !!grande);
   f.scrollTop = 0;
+  majVitAccueil();
 }
 $('poignee').onclick = () => { const f = $('feuille'); if (f.classList.contains('replie')) f.classList.remove('replie'); else if (f.classList.contains('grande')) { f.classList.remove('grande'); } else f.classList.add('replie'); };
 const fermerBt = id => '<button type="button" class="fermer" id="' + id + '" aria-label="Fermer">' + ic('fermer') + '</button>';
@@ -704,7 +730,7 @@ function erreurPosition(e) {
   const refus = e && e.message === 'refus';
   feuille('<div class="sur">' + ic('gps') + 'Votre position' + fermerBt('fX') + '</div><h2>' + (refus ? 'Localisation refusée' : 'Position introuvable') + '</h2><p class="info">'
     + (!GEO_OK ? 'La localisation ne marche que sur une page sécurisée (https) ouverte dans le navigateur.'
-      : refus ? 'Autorisez la localisation pour ce site dans les réglages du navigateur (Safari : aA › Réglages du site ; Chrome : le cadenas à gauche de l’adresse), puis réessayez.'
+      : refus ? 'Le téléphone ne donne pas votre position et ne repose plus la question. ' + AIDE_REFUS
         : 'Le GPS ne répond pas pour l’instant. Sortez à découvert ou réessayez dans un moment.') + '</p>'
     + '<div class="actions"><button type="button" class="bt vert" id="pRe">Réessayer</button></div>', 'erreur');
   on('fX', vueAccueil); on('pRe', ouSuisJe);
@@ -756,6 +782,7 @@ async function vueItineraire() {
     catch (e) {
       if (ctl.signal.aborted) return;
       feuille(entete(null) + '<p class="info alerte">' + esc(!GEO_OK ? 'La localisation n’est pas disponible ici.' : e && e.message === 'refus' ? 'La localisation est refusée pour ce site.' : 'Votre position GPS n’est pas encore connue.') + ' Choisissez un point de départ.</p>'
+        + (GEO_OK && e && e.message === 'refus' ? '<p class="info">' + esc(AIDE_REFUS) + '</p>' : '')
         + '<div class="actions"><button type="button" class="bt vert" id="iRe">' + ic('gps') + 'Réessayer</button><button type="button" class="bt" id="iCarte">' + ic('cible') + 'Sur la carte</button></div>'
         + '<div class="actions"><button type="button" class="bt" id="iCh">' + ic('loupe') + 'Chercher un départ</button></div>', 'itineraire');
       lier(); on('iRe', vueItineraire); on('iCh', () => ouvrirRecherche('depart'));
@@ -977,6 +1004,14 @@ $('modal').addEventListener('click', e => { if (e.target === $('modal')) $('moda
 
 /* ---------- position GPS ---------- */
 const GEO_OK = 'geolocation' in navigator && window.isSecureContext;
+/* position refusée : le téléphone ne repose plus la question, seule la personne peut la débloquer dans ses réglages */
+const IOS = /iPhone|iPad|iPod/.test(navigator.userAgent) || (navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1);
+const ANDROID = /Android/i.test(navigator.userAgent);
+const AIDE_REFUS = IOS
+  ? 'Sur iPhone : Réglages › Confidentialité et sécurité › Service de localisation (activé) › Sites web Safari : « Lorsque l’app est active », avec Position exacte. Puis Réglages › Apps › Safari (ou Réglages › Safari) › Position : « Autoriser ». Rouvrez ensuite la page.'
+  : ANDROID
+    ? 'Sur Android : touchez l’icône à gauche de l’adresse (ou ⋮ › Paramètres › Paramètres des sites), puis autorisez la localisation pour ce site. Vérifiez aussi que la localisation du téléphone est activée.'
+    : 'Autorisez la localisation pour ce site dans les réglages du navigateur, puis réessayez.';
 let moi = null, suiviId = null;
 const attentes = [];
 function demarrerSuivi() {
@@ -991,15 +1026,25 @@ function okPos(p) {
   if (moi) {
     const d = dist(moi, n), dt = (n.t - moi.t) / 1000;
     n.capCalc = d > 4 ? capEntre(moi, n) : moi.capCalc;
-    if (n.vit === null && dt > 0.4) n.vit = d / dt;
+    /* sans vitesse du GPS : estimée d'après les deux dernières positions, seulement si elles sont fiables
+       (à l'arrêt, le GPS bouge de quelques mètres : ce n'est pas de la vitesse) */
+    if (n.vit === null) n.vit = dt > 0.4 && dt < 15 ? (n.acc <= 60 && d >= 1.5 ? Math.min(d / dt, 70) : 0) : moi.vit;
   }
   moi = n; dessinerMoi();
   while (attentes.length) attentes.shift().res(n);
-  if (G.actif) G.position(n);
+  if (G.actif) G.position(n); else majVitAccueil();
 }
+/* compteur de vitesse sur l'écran d'accueil, comme dans Itina Geo Guinée : quand le GPS suit la position */
+function majVitAccueil() {
+  if (G.actif) return;
+  const voir = S.vue === 'accueil' && !desktop() && suiviId !== null && !!moi && Date.now() - moi.t < 120000;
+  $('vit').hidden = !voir;
+  if (voir) { $('vitN').textContent = Math.round((moi.vit || 0) * 3.6); $('vit').setAttribute('aria-label', 'Vitesse : ' + $('vitN').textContent + ' km/h'); }
+}
+setInterval(majVitAccueil, 5000);
 function errPos(e) {
   const refus = e && e.code === 1;
-  if (refus) arreterSuivi();
+  if (refus) { arreterSuivi(); majVitAccueil(); }
   while (attentes.length) attentes.shift().rej(new Error(refus ? 'refus' : 'indispo'));
   if (G.actif && !refus) toast('Signal GPS perdu…');
 }
@@ -1013,7 +1058,7 @@ function maPosition(ms) {
 }
 $('fabLoc').onclick = async () => {
   try { const p = await maPosition(15000); map.flyTo({ center: [p.lng, p.lat], zoom: Math.max(map.getZoom(), 16.5), padding: ZERO, offset: decalage(), duration: 700 }); }
-  catch (e) { toast(!GEO_OK ? 'La localisation ne marche que sur une page sécurisée (https).' : e && e.message === 'refus' ? 'Localisation refusée : autorisez-la pour ce site dans les réglages du navigateur.' : 'Position GPS introuvable pour l’instant.', 5000); }
+  catch (e) { if (GEO_OK && e && e.message === 'refus') { erreurPosition(e); return; } toast(!GEO_OK ? 'La localisation ne marche que sur une page sécurisée (https).' : 'Position GPS introuvable pour l’instant.', 5000); }
 };
 if (GEO_OK && navigator.permissions && navigator.permissions.query) navigator.permissions.query({ name: 'geolocation' }).then(s => { if (s.state === 'granted') demarrerSuivi(); }).catch(() => {});
 
@@ -1305,7 +1350,7 @@ function lienOuvert() {
   map.jumpTo({ center: [lng, lat], zoom: 17 });
   pointCarte(lat, lng);
 }
-window.addEventListener('hashchange', () => { if (map.loaded()) lienOuvert(); });
+window.addEventListener('hashchange', () => { if (stylePret) lienOuvert(); });
 function bienvenue() {
   if (lire(CLE.bv, 0)) return;
   const b = $('bienvenue');
