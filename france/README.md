@@ -1,0 +1,53 @@
+# Itina Geo France
+
+L'édition française d'Itina Geo : la carte de navigation d'Itina, sur les données officielles françaises.
+
+- **Adresses** : la Base Adresse Nationale (BAN), par le service de géocodage de la Géoplateforme de l'IGN (`data.geopf.fr/geocodage`), sans clé. Les lieux (gares, aéroports, mairies…) viennent du même service (index `poi`).
+- **Itinéraires** : le service de calcul d'itinéraire de la Géoplateforme (`data.geopf.fr/navigation/itineraire`, ressource `bdtopo-osrm`, BD TOPO de l'IGN), en voiture et à pied, le plus rapide et le plus court. En secours, pour la voiture seulement, le serveur de démonstration OSRM (données OpenStreetMap).
+- **Guidage** : comme Waze et Coyote. La position GPS suit le trajet, le bandeau donne la prochaine manœuvre et la suivante, l'heure d'arrivée et le temps restant, la voix annonce en français (loin, à mi-distance, juste avant). Un nouvel itinéraire se calcule tout seul quand on s'écarte du trajet. L'écran reste allumé pendant le guidage.
+- **Noms des rues** : les noms de la BD TOPO (« R DE VAUGIRARD ») sont remis en forme (« Rue de Vaugirard »).
+- **Dernier mètre** : entrées, bâtiments et escaliers, accès parking, endroits où s'arrêter, points de prise en charge et de remise. Ils s'affichent sur la carte à partir du zoom de la rue et à l'arrivée.
+- **Fonds de carte** : plan OpenFreeMap (données OpenStreetMap, jour et nuit), Plan IGN, photographies aériennes de l'IGN.
+
+La page ne marche que sur un vrai site en https (GitHub Pages par exemple) : le GPS et les services de l'IGN y sont permis. Dans l'aperçu de Claude, la carte, le GPS et les services sont bloqués.
+
+## Les fichiers
+
+| Fichier | Rôle |
+|---|---|
+| `index.html` | La page et son style (design « Phare » d'Itina Geo) |
+| `app.js` | Toute la logique : carte, recherche, itinéraire, guidage, dernier mètre, paramètres |
+| `itina-geo-france.webmanifest` | Pour l'installer sur l'écran d'accueil |
+
+Elle reprend des fichiers du dossier parent : `../lib/maplibre-gl.js` (MapLibre GL JS 4.7.1), `../fonts/saira.woff2`, `../glyphs/NotoSansMedium/` et les icônes `../geo-icone*`.
+
+Lien d'une adresse : `…/france/#@48.856600,2.352200` ouvre l'adresse officielle la plus proche de ce point.
+
+## Sécurité
+
+Les données sensibles, qui pourrait les vouloir, le pire scénario :
+
+1. Données sensibles : la position GPS du chauffeur pendant le trajet, les adresses cherchées (le domicile d'un client), les accès d'un immeuble, et les codes d'accès que donne un client.
+2. Qui pourrait les vouloir : un cambrioleur (codes, entrées), un harceleur (l'adresse ou les trajets d'une personne), un concurrent (les données de terrain).
+3. Pire scénario : une base de codes d'accès rattachés à des adresses qui fuit, ou le suivi des trajets d'une personne.
+4. Protections dans cette version : aucun code, numéro de téléphone ni e-mail n'est accepté dans le dernier mètre (refusés à la saisie, à la relecture et à l'import) ; le code donné par le client pour une course reste en mémoire et s'efface à la fin ; rien n'est envoyé à Itina ; tout reste sur le téléphone ; aucune clé ni secret ; politique de sécurité stricte (CSP : scripts du site seulement, services listés un par un) ; tout texte venu d'un service ou de l'utilisateur est échappé ; les données relues depuis le téléphone sont revérifiées.
+5. Pour le partage entre chauffeurs (serveur Itina, à venir) : RLS sur chaque table, chaque accès vérifié par l'équipe avant d'être visible (comme les lieux d'Itina Geo), carte publique séparée des liens personne-adresse, codes envoyés par le client pour une seule course et effacés à la fin.
+
+Ce qui part vers des services extérieurs : les recherches et les positions touchées vont au géocodage de l'IGN ; les points de départ et d'arrivée vont au calcul d'itinéraire de l'IGN (et au serveur OSRM si l'IGN ne répond pas) ; les tuiles de carte viennent d'OpenFreeMap et de l'IGN.
+
+## Ce qui est gardé sur le téléphone
+
+`localStorage`, clés préfixées `igf-` (pour ne rien mélanger avec Itina Geo Guinée) : réglages, dernière vue de la carte, domicile, travail et favoris, recherches récentes, accès du dernier mètre. « Paramètres › Tout effacer » vide tout. « Copier mes accès » et « Importer » servent à passer les accès d'un téléphone à l'autre.
+
+## Limites de cette version
+
+- Le dernier mètre reste sur le téléphone : pas encore de partage entre chauffeurs.
+- Pas de trafic en temps réel, pas de radars, pas de limitations de vitesse.
+- Les services de l'IGN ont des limites d'usage (50 requêtes par seconde pour le géocodage, 5 pour l'itinéraire, par adresse IP) : largement assez pour un téléphone, à revoir pour un serveur.
+
+## Licences
+
+- Adresses : Base Adresse Nationale, licence ouverte Etalab.
+- Itinéraires, Plan IGN, photographies aériennes : © IGN, licence ouverte Etalab.
+- Fond de carte : OpenFreeMap © OpenMapTiles, données © les contributeurs d'OpenStreetMap (ODbL).
+- MapLibre GL JS : licence BSD-3. Polices Saira et Noto Sans : licence SIL OFL.

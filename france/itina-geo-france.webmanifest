@@ -1,0 +1,21 @@
+{
+  "id": "./",
+  "name": "Itina Geo France",
+  "short_name": "Itina Geo FR",
+  "description": "Les adresses officielles de la Base Adresse Nationale, les itinéraires de l'IGN avec le guidage vocal, et le dernier mètre : la bonne entrée, le bon bâtiment, l'endroit où s'arrêter.",
+  "lang": "fr",
+  "dir": "ltr",
+  "start_url": "./",
+  "scope": "./",
+  "display": "standalone",
+  "orientation": "any",
+  "background_color": "#0d3a28",
+  "theme_color": "#12a05c",
+  "categories": ["navigation", "travel", "utilities"],
+  "icons": [
+    { "src": "../geo-icone.svg", "sizes": "any", "type": "image/svg+xml" },
+    { "src": "../geo-icone-192.png", "sizes": "192x192", "type": "image/png" },
+    { "src": "../geo-icone-512.png", "sizes": "512x512", "type": "image/png" },
+    { "src": "../geo-icone-maskable-512.png", "sizes": "512x512", "type": "image/png", "purpose": "maskable" }
+  ]
+}

@@ -13,6 +13,7 @@ Plan d'adressage **provisoire** de la Guinée, pour les applis de livraison et d
 |---|---|---|
 | `guinee-maps.html` | tout le monde | **Guinée Maps** : l'adressage de tout le pays. Carte par région naturelle, plans en ligne, recherche d'une adresse (identifiant, Plus Code, coordonnées, « rue …, ville », sous-préfecture), fiche d'adresse à copier ou partager. Pas d'itinéraire : c'est le rôle d'Itina Geo |
 | `index.html` | tout le monde | **Itina Geo**, la carte façon Waze (jour et nuit) : adresse d'une porte au toucher, recherche plein écran (et à la voix), domicile, travail, enregistrés et récents, itinéraire et bis avec l'heure d'arrivée, signalements de la route (embouteillage, accident, police, travaux, route inondée ou coupée, danger) gardés sur l'appareil et pris en compte par les trajets, guidage pas à pas avec la voix, appli installable qui marche sans internet |
+| `france/index.html` | tout le monde | **Itina Geo France** : l'édition française. Adresses officielles de la Base Adresse Nationale (géocodage de l'IGN), itinéraires de l'IGN en voiture et à pied avec le guidage vocal, et le dernier mètre (entrées, bâtiments, accès parking, endroits où s'arrêter) gardé sur le téléphone. Voir `france/README.md` |
 | `choisir.html` | vos applis | Le client place un repère, l'appli reçoit l'adresse (iframe ou WebView) |
 | `developpeurs.html` | développeurs | Mode d'emploi de la bibliothèque, avec démonstration |
 | `atelier.html` | responsable du projet | Fabrique le référentiel de toute la ville depuis OpenStreetMap |
