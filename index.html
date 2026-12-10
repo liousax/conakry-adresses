@@ -2,7 +2,7 @@
 <html lang="fr">
 <head>
 <meta charset="utf-8">
-<meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' 'sha256-NFKYXczPNvutUIV6wnnQyfD9SWZj7FU3vL9uxPOGpcQ=' 'sha256-0pIxtRTP1MNCCDh1nS17cwi3xNA3A0NduVXSKG4aNGo='; style-src 'self' 'unsafe-inline' https://fonts.googleapis.com; font-src 'self' https://fonts.gstatic.com; img-src 'self' data: blob: https://server.arcgisonline.com https://*.supabase.co; connect-src 'self' https://tiles.openfreemap.org https://server.arcgisonline.com https://*.supabase.co; worker-src 'self' blob:; child-src blob:; object-src 'none'; base-uri 'none'; form-action 'none'">
+<meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' 'sha256-NFKYXczPNvutUIV6wnnQyfD9SWZj7FU3vL9uxPOGpcQ=' 'sha256-7Ws50AkholtY0QcdjXz23jFoSSpf2lVbmhCuxwuDKAE='; style-src 'self' 'unsafe-inline' https://fonts.googleapis.com; font-src 'self' https://fonts.gstatic.com; img-src 'self' data: blob: https://server.arcgisonline.com https://*.supabase.co; connect-src 'self' https://tiles.openfreemap.org https://server.arcgisonline.com https://*.supabase.co; worker-src 'self' blob:; child-src blob:; object-src 'none'; base-uri 'none'; form-action 'none'">
 <meta name="referrer" content="strict-origin-when-cross-origin">
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
 <meta name="theme-color" content="#12a05c">
@@ -727,9 +727,15 @@ function ouvrirGarde(o,route){
 const ajouterRecent=a=>{if(!a||!a.position)return;const o=lieuDe(a);LIEUX.recents=[o].concat(LIEUX.recents.filter(x=>!memeLieu(x,o))).slice(0,12);garderLieux()};
 const estFavori=a=>a&&LIEUX.favoris.some(x=>memeLieu(x,lieuDe(a)));
 
-/* ---------- thème : jour, nuit, ou automatique (nuit de 19 h à 7 h, ou si le téléphone est en mode sombre) ---------- */
+/* ---------- thème : jour, nuit, ou automatique : clair le jour, sombre la nuit, d'après la hauteur du soleil là où l'on est
+   (comme sur l'écran d'une voiture), et non plus d'après le mode sombre du téléphone ---------- */
 try{if(!localStorage.getItem('itina-geo-jour')){localStorage.setItem('itina-geo-jour','1');if(REG.theme==='auto'&&localStorage.getItem('itina-geo-reglages')){REG.theme='jour';localStorage.setItem('itina-geo-reglages',JSON.stringify(REG))}}}catch(e){}   /* une fois : l'ancien « auto » passe au jour */
-const themeEffectif=()=>{if(REG.theme==='jour')return'light';if(REG.theme==='nuit')return'dark';const h=new Date().getHours();return matchMedia('(prefers-color-scheme: dark)').matches||h>=19||h<7?'dark':'light'};
+let posTheme=null;   /* dernière position connue ; avant la première, le centre de Conakry */
+/* hauteur du soleil (degrés) : formule astronomique simplifiée, précise à un degré près */
+const hauteurSoleil=(lat,lng,d)=>{const R=Math.PI/180,n=d.getTime()/864e5-10957.5,L=(280.46+.9856474*n)%360,g=((357.528+.9856003*n)%360)*R,
+  la=(L+1.915*Math.sin(g)+.02*Math.sin(2*g))*R,ep=(23.439-4e-7*n)*R,ra=Math.atan2(Math.cos(ep)*Math.sin(la),Math.cos(la)),de=Math.asin(Math.sin(ep)*Math.sin(la)),
+  ha=((18.697374558+24.06570982441908*n)%24)*15*R+lng*R-ra;return Math.asin(Math.sin(lat*R)*Math.sin(de)+Math.cos(lat*R)*Math.cos(de)*Math.cos(ha))/R};
+const themeEffectif=()=>{if(REG.theme==='jour')return'light';if(REG.theme==='nuit')return'dark';const p=posTheme||{lat:9.537,lng:-13.678};return hauteurSoleil(p.lat,p.lng,new Date())<-3?'dark':'light'};
 const poserTheme=()=>{const t=themeEffectif();document.documentElement.dataset.theme=t;const m=document.querySelector('meta[name="theme-color"]');if(m)m.content=t==='dark'?'#1b222c':'#12a05c';return t};
 poserTheme();
 /* erreur de démarrage : une explication et des boutons de retour, au lieu d'un chargement sans fin */
@@ -1744,7 +1750,7 @@ function rendreParam(ouvert){
   const hl=!!(navigator.serviceWorker&&navigator.serviceWorker.controller);
   const ios=/iphone|ipad|ipod/i.test(navigator.userAgent),appli=matchMedia('(display-mode: standalone)').matches||navigator.standalone;
   $('pCorps').innerHTML=
-    reglage('affichage','#22b07d',I.carte,'Affichage de la carte',`<div><div style="margin-bottom:6px">Thème</div>${segs('theme',REG.theme,[['auto','Auto'],['jour','Jour'],['nuit','Nuit']])}<small class="hint">Auto : nuit de 19 h à 7 h, ou si le téléphone est en mode sombre.</small></div>
+    reglage('affichage','#22b07d',I.carte,'Affichage de la carte',`<div><div style="margin-bottom:6px">Thème</div>${segs('theme',REG.theme,[['auto','Auto'],['jour','Jour'],['nuit','Nuit']])}<small class="hint">Auto : clair le jour, sombre la nuit, selon le soleil là où vous êtes.</small></div>
       ${SANS_FOND?'':inter('sat',REG.sat,'Vue satellite')}${inter('lim',REG.lim,'Limites des communes')}${inter('circ',REG.circ,'Sens uniques','flèches dans le sens de circulation')}${inter('grille',REG.grille,'Quadrillage','carreaux A1, B2… comme un plan de ville')}
       ${VILLE==='conakry'?inter('tram',REG.tram,'Projet de tramway','Coyah – Conakry – Kaloum'):''}<div><div style="margin-bottom:6px">Couleur des rues</div>${segs('couleur',REG.couleur,[['plan','Plan de ville'],['suivi','Suivi des noms']])}</div>`,ouvert)+
     reglage('voix','#2bb4f0',I.voix,'Voix et son',`${inter('voix',voixOn,'Guidage vocal','en français')}${inter('annonces',REG.annonces,'Annoncer les signalements','« Embouteillage dans 500 mètres »')}<p class="hint" style="margin:0">Voix en poular, malinké et soussou : bientôt, avec les enregistrements du studio.</p>`,ouvert)+
@@ -1783,8 +1789,7 @@ function rendreParam(ouvert){
 }
 /* fond OpenFreeMap qui n'a pas pu se charger (pas de réseau à l'ouverture) : nouvel essai dès que la connexion revient */
 addEventListener('online',()=>{try{if(FOND&&!SANS_FOND&&map.getLayer('sat'))FOND.relancer(map,themeEffectif()==='dark','sat',!REG.sat)}catch(e){}});
-/* le thème automatique suit l'heure et le téléphone */
-matchMedia('(prefers-color-scheme: dark)').addEventListener('change',()=>{if(REG.theme==='auto'){poserTheme();peindre()}});
+/* le thème automatique suit le soleil : vérifié chaque minute, et dès qu'une position arrive */
 setInterval(()=>{if(REG.theme!=='auto')return;const avant=document.documentElement.dataset.theme;if(poserTheme()!==avant)peindre()},60000);
 
 /* ---------- établissements : boutiques, entreprises, écoles, hôpitaux, institutions, stations-service… comme sur Google Maps ----------
@@ -2763,6 +2768,7 @@ function horsZone(p){
 /* ---------- position ---------- */
 function setMe(p){
   mePos={lat:p.coords.latitude,lng:p.coords.longitude,acc:Math.round(p.coords.accuracy||0)};mePosT=Date.now();
+  posTheme=mePos;if(REG.theme==='auto'){const avant=document.documentElement.dataset.theme;if(poserTheme()!==avant)peindre()}
   if(!me){const el=document.createElement('div');el.className='me';el.innerHTML='<i><svg viewBox="0 0 34 34" aria-hidden="true"><path d="M17 2.5 29 31 17 23.5 5 31Z" fill="#2a7de1" stroke="#fff" stroke-width="2.6" stroke-linejoin="round"/></svg></i>';me=new maplibregl.Marker({element:el})}
   me.setLngLat([mePos.lng,mePos.lat]).addTo(map);
   const r=Math.min(mePos.acc,3000),k=111320*Math.cos(mePos.lat*Math.PI/180),c=[];
