@@ -2,7 +2,7 @@
 <html lang="fr">
 <head>
 <meta charset="utf-8">
-<meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline'; font-src 'self'; img-src 'self' data: blob: https://data.geopf.fr; connect-src 'self' https://data.geopf.fr https://tiles.openfreemap.org https://router.project-osrm.org; worker-src 'self' blob:; child-src blob:; object-src 'none'; base-uri 'none'; form-action 'none'">
+<meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline'; font-src 'self'; img-src 'self' data: blob: https://data.geopf.fr https://api.tomtom.com; connect-src 'self' https://data.geopf.fr https://tiles.openfreemap.org https://router.project-osrm.org https://api.tomtom.com https://*.supabase.co; worker-src 'self' blob:; child-src blob:; object-src 'none'; base-uri 'none'; form-action 'none'">
 <meta name="referrer" content="strict-origin-when-cross-origin">
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
 <meta name="theme-color" content="#12a05c">
@@ -240,12 +240,14 @@ details.etapes li span:last-child{color:var(--muted);white-space:nowrap;font-var
 .g-recentrer{position:fixed;z-index:41;left:50%;transform:translateX(-50%);bottom:calc(env(safe-area-inset-bottom,0px) + 96px);height:46px;padding:0 18px;border-radius:999px;color:var(--fg);font:750 15px var(--font);display:flex;align-items:center;gap:8px;cursor:pointer}
 .vit{position:fixed;z-index:39;left:max(14px,env(safe-area-inset-left,0px));bottom:calc(env(safe-area-inset-bottom,0px) + 98px);width:64px;height:64px;border-radius:50%;color:var(--fg);display:grid;align-content:center;justify-items:center;line-height:1;pointer-events:none}
 .vit b{font:800 23px var(--font);font-variant-numeric:tabular-nums}.vit small{font:600 10px var(--font);color:var(--muted);margin-top:2px}
+.menu-fond hr{border:0;border-top:1px solid var(--line);margin:4px 8px}
+.menu-fond button:disabled{opacity:.55;cursor:default}
 /* flèche de position pendant le guidage : rouge, bordée de blanc */
 :root{--fleche:#e0262b}:root[data-theme="dark"]{--fleche:#ff4b50}
 /* « Recentrer » au-dessus du nom de la rue, pour ne plus le cacher */
 .g-recentrer{bottom:calc(env(safe-area-inset-bottom,0px) + 152px)}
 /* compteur : sur l'accueil, au-dessus de la feuille et des crédits (i) ; pendant le guidage, au-dessus du (i) */
-body:not(.guidage) .vit{bottom:calc(var(--feuille,160px) + 64px)}
+body:not(.guidage) .vit{bottom:calc(var(--feuille,160px) + 84px)}
 body.guidage .vit{bottom:calc(env(safe-area-inset-bottom,0px) + 126px)}
 .ici{position:fixed;z-index:39;left:50%;transform:translateX(-50%);bottom:calc(env(safe-area-inset-bottom,0px) + 104px);max-width:min(56vw,420px);padding:9px 16px;border-radius:999px;background:#0b0f14;color:#fff;font:750 15px/1.2 var(--font);white-space:nowrap;overflow:hidden;text-overflow:ellipsis;pointer-events:none;box-shadow:var(--ombre)}
 body.guidage .haut,body.guidage .fabs,body.guidage .feuille{display:none}

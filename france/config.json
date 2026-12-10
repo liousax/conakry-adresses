@@ -1,0 +1,4 @@
+{
+  "_note": "Réglages publics d'Itina Geo France. La clé TomTom est une clé de page web : dans le tableau de bord TomTom, limitez-la au site liousax.github.io et au seul produit « Traffic API ». Sans carte bancaire, TomTom bloque au-delà du quota gratuit, sans rien facturer. Laissez vide pour ne pas utiliser TomTom.",
+  "tomtom": ""
+}
