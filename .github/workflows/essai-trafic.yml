@@ -1,0 +1,25 @@
+# Temporaire (branche trafic-france) : vérifie le format réel des données Bison Futé avant d'écrire le secours du trafic.
+name: essai trafic (temporaire)
+on:
+  push:
+    branches: [trafic-france]
+    paths: ['outils/essai-trafic/**', '.github/workflows/essai-trafic.yml']
+permissions:
+  contents: read
+jobs:
+  essai:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683 # v4.2.2
+      - name: Données ouvertes Bison Futé
+        run: |
+          mkdir -p /tmp/bf
+          for p in "vitesses.xml 625048a9-9d8f-4a6b-a7bf-b62094fb2c2e" "stations.csv 501e1cee-2961-41dc-b229-d14ba96819a8" "agglos.xml 82673e5e-904f-41ae-8e1f-c64ff4095c1b"; do
+            set -- $p
+            curl -sSL --max-time 60 -o "/tmp/bf/$1" "https://www.data.gouv.fr/api/1/datasets/r/$2" -w "$1 : %{http_code}, %{size_download} octets, %{url_effective}\n" || echo "$1 : échec"
+          done
+      - name: Structure
+        run: |
+          node outils/essai-trafic/inspecter.mjs /tmp/bf
+          if [ -f outils/essai-trafic/essayer.mjs ]; then node outils/essai-trafic/essayer.mjs /tmp/bf; fi
