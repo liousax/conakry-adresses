@@ -60,13 +60,14 @@ function copier(texte, message) {
 /* ---------- réglages et mémoire de l'appareil ---------- */
 const CLE = { reg: 'igf-reglages', vue: 'igf-vue', enr: 'igf-enregistres', rec: 'igf-recents', acc: 'igf-acces', bv: 'igf-bienvenue' };
 const REG = (() => {
-  const r = lire(CLE.reg, {}), d = { theme: 'auto', voix: true, mode: 'voiture', fond: 'plan', acces: true };
+  const r = lire(CLE.reg, {}), d = { theme: 'auto', voix: true, mode: 'voiture', fond: 'plan', acces: true, trafic: true };
   if (r && typeof r === 'object') {
     if (['auto', 'jour', 'nuit'].includes(r.theme)) d.theme = r.theme;
     if (typeof r.voix === 'boolean') d.voix = r.voix;
     if (['voiture', 'pieton'].includes(r.mode)) d.mode = r.mode;
     if (['plan', 'ign', 'photo'].includes(r.fond)) d.fond = r.fond;
     if (typeof r.acces === 'boolean') d.acces = r.acces;
+    if (typeof r.trafic === 'boolean') d.trafic = r.trafic;
   }
   return d;
 })();
@@ -530,9 +531,91 @@ function quandStylePret(f) { if (map.getLayer('bg')) f(); else setTimeout(() => 
 setTimeout(finChargement, 7000);
 let erreurFond = 0;
 map.on('error', e => {
+  if (e && typeof e.sourceId === 'string' && e.sourceId.indexOf('trafic') === 0) { erreurTrafic(e); return; }
   const m = String((e && e.error && e.error.message) || '');
   if (/openfreemap|tiles|Failed to fetch|NetworkError|AJAXError/i.test(m) && REG.fond === 'plan' && !erreurFond++) toast('Le fond de carte répond mal. Essayez « Plan IGN » dans les fonds de carte.', 5000);
 });
+
+/* ---------- trafic en temps réel : les bouchons en orange et en rouge ----------
+   TomTom pour toutes les routes (mis à jour chaque minute, seulement les routes ralenties : orange, puis rouge pour les
+   bouchons). Bison Futé (données ouvertes de l'État, routes nationales) en secours quand TomTom refuse : quota du jour
+   atteint, clé absente ou refusée. La carte ne fait que demander des images et des points de trafic : aucune position
+   ni aucune donnée de la personne n'est envoyée. */
+const TRAFIC = { cle: '', secours: '', etat: 'aucun', ttKo: 0, bfT: 0, cfg: false, pose: false, bfAbsent: false, bfOk: false };
+const TT_REPOS = 30 * 60000;   // après un refus de TomTom, nouvel essai au bout de 30 minutes
+const ttTuiles = () => 'https://api.tomtom.com/traffic/map/4/tile/flow/relative-delay/{z}/{x}/{y}.png?key=' + encodeURIComponent(TRAFIC.cle) + '&tileSize=512&thickness=12&t=' + Math.floor(Date.now() / 120000);
+async function lireConfigTrafic() {
+  try {   // clé TomTom de page web, limitée par TomTom au site et au produit « Traffic »
+    const r = await fetch('config.json', { cache: 'no-cache' });
+    if (r.ok) { const j = await r.json(); const k = j && typeof j.tomtom === 'string' ? j.tomtom.trim() : ''; if (/^[A-Za-z0-9]{20,64}$/.test(k)) TRAFIC.cle = k; }
+  } catch (e) { /* pas de clé : pas de TomTom */ }
+  try {   // le serveur d'Itina Geo (même réglage que la gestion des lieux) porte le secours Bison Futé
+    const r = await fetch('../data/connect.json', { cache: 'no-cache' });
+    if (r.ok) { const j = await r.json(); const b = j && typeof j.supabase === 'string' ? j.supabase.trim().replace(/\/+$/, '') : ''; if (/^https:\/\/[a-z0-9-]{3,40}\.supabase\.co$/.test(b)) TRAFIC.secours = b + '/functions/v1/trafic'; }
+  } catch (e) { /* pas de serveur : pas de secours */ }
+  TRAFIC.cfg = true; poserTrafic();
+}
+function poserTrafic() {
+  if (TRAFIC.pose || !TRAFIC.cfg || !stylePret || !map.getLayer('route')) return;
+  TRAFIC.pose = true;
+  if (TRAFIC.cle) {
+    map.addSource('trafic-tt', { type: 'raster', tiles: [ttTuiles()], tileSize: 512, minzoom: 5, maxzoom: 18, attribution: '<a href="https://www.tomtom.com" target="_blank" rel="noopener">Trafic © TomTom</a>' });
+    map.addLayer({ id: 'trafic-tt', type: 'raster', source: 'trafic-tt', layout: { visibility: 'none' }, paint: { 'raster-opacity': 0.95, 'raster-fade-duration': 0 } });
+  }
+  if (TRAFIC.secours) {
+    map.addSource('trafic-bf', { type: 'geojson', data: FC(), attribution: 'Trafic : <a href="https://www.bison-fute.gouv.fr" target="_blank" rel="noopener">Bison Futé</a> (données de l’État)' });
+    /* tronçons mesurés (début et fin de la zone de la station) en traits, stations isolées en points */
+    const couleur = ['match', ['get', 'niveau'], 2, '#e5383b', '#ff9f1a'];
+    map.addLayer({ id: 'trafic-bf', type: 'line', source: 'trafic-bf', minzoom: 7, filter: ['==', ['geometry-type'], 'LineString'], layout: Object.assign({ visibility: 'none' }, ROND), paint: {
+      'line-color': couleur, 'line-width': ['interpolate', ['linear'], ['zoom'], 7, 3, 11, 5, 15, 9, 18, 14], 'line-opacity': 0.95 } });
+    map.addLayer({ id: 'trafic-bf-p', type: 'circle', source: 'trafic-bf', minzoom: 7, filter: ['==', ['geometry-type'], 'Point'], layout: { visibility: 'none' }, paint: {
+      'circle-radius': ['interpolate', ['linear'], ['zoom'], 7, 3, 11, 5, 15, 8], 'circle-color': couleur, 'circle-stroke-color': '#ffffff', 'circle-stroke-width': 1.5 } });
+  }
+  appliquerTrafic();
+}
+function appliquerTrafic() {
+  const tt = REG.trafic && !!TRAFIC.cle && Date.now() - TRAFIC.ttKo > TT_REPOS;
+  const bf = REG.trafic && !tt && !!TRAFIC.secours;
+  if (map.getLayer('trafic-tt')) map.setLayoutProperty('trafic-tt', 'visibility', tt ? 'visible' : 'none');
+  /* le secours ne s'affiche (avec sa mention) qu'une fois ses données reçues */
+  ['trafic-bf', 'trafic-bf-p'].forEach(id => { if (map.getLayer(id)) map.setLayoutProperty(id, 'visibility', bf && TRAFIC.bfOk ? 'visible' : 'none'); });
+  TRAFIC.etat = tt ? 'tomtom' : bf ? 'secours' : 'aucun';
+  if (bf) chargerSecours(true);
+}
+function erreurTrafic(e) {
+  const st = e && e.error && e.error.status;
+  /* 401, 403 : clé absente, refusée ou site non autorisé ; 429 : quota du jour atteint (TomTom bloque sans facturer) */
+  if (e.sourceId === 'trafic-tt' && [401, 403, 429].includes(st) && TRAFIC.etat === 'tomtom') { TRAFIC.ttKo = Date.now(); appliquerTrafic(); }
+}
+async function chargerSecours(force) {
+  if (!TRAFIC.secours || (!force && Date.now() - TRAFIC.bfT < 170000) || Date.now() - TRAFIC.bfT < 15000) return;
+  TRAFIC.bfT = Date.now();
+  try {
+    const r = await fetch(TRAFIC.secours, { headers: { accept: 'application/geo+json, application/json' } });
+    TRAFIC.bfAbsent = r.status === 404;   // fonction « trafic » pas encore déployée
+    if (!r.ok) return;
+    const j = await r.json();
+    if (!j || !Array.isArray(j.features)) return;
+    /* données d'un serveur : on ne garde que des points et des traits valides, et deux niveaux connus */
+    const f = [], ok = c => Array.isArray(c) && okLatLng(+c[1], +c[0]), net = c => [+c[0], +c[1]];
+    for (const x of j.features.slice(0, 8000)) {
+      const g = x && x.geometry, n = x && x.properties ? x.properties.niveau : null;
+      if (!g || (n !== 1 && n !== 2)) continue;
+      if (g.type === 'Point' && ok(g.coordinates)) f.push({ type: 'Feature', properties: { niveau: n }, geometry: { type: 'Point', coordinates: net(g.coordinates) } });
+      else if (g.type === 'LineString' && Array.isArray(g.coordinates) && g.coordinates.length >= 2 && g.coordinates.length <= 50 && g.coordinates.every(ok)) f.push({ type: 'Feature', properties: { niveau: n }, geometry: { type: 'LineString', coordinates: g.coordinates.map(net) } });
+    }
+    const src = map.getSource('trafic-bf'); if (src) src.setData(FC(f));
+    if (!TRAFIC.bfOk) { TRAFIC.bfOk = true; if (TRAFIC.etat === 'secours') appliquerTrafic(); }
+  } catch (e) { /* secours injoignable : rien à montrer */ }
+}
+setInterval(() => {
+  if (document.visibilityState !== 'visible' || !TRAFIC.pose) return;
+  if (TRAFIC.etat === 'tomtom') { const src = map.getSource('trafic-tt'); if (src && src.setTiles) src.setTiles([ttTuiles()]); }
+  else if (REG.trafic && TRAFIC.cle && Date.now() - TRAFIC.ttKo > TT_REPOS) appliquerTrafic();   // TomTom de nouveau essayé
+  else if (TRAFIC.etat === 'secours') chargerSecours(false);
+}, 120000);
+lireConfigTrafic();
+const texteTrafic = () => !TRAFIC.cle && !TRAFIC.secours ? 'Pas encore branché' : TRAFIC.etat === 'secours' ? (TRAFIC.bfAbsent ? 'Secours Bison Futé pas encore en ligne' : 'Bouchons en orange et rouge · Bison Futé (secours, routes nationales)') : 'Bouchons en orange et rouge · TomTom';
 
 function appliquerFond() {
   const base = couchesBase(PAL.jour).map(l => l.id), tx = couchesTextes(PAL.jour).map(l => l.id);
@@ -561,6 +644,7 @@ const ligneFC = c => ({ type: 'Feature', properties: {}, geometry: { type: 'Line
 quandStylePret(() => {
   stylePret = true;
   finChargement();
+  setTimeout(poserTrafic, 0);
   setTimeout(replierCredits, 5000);
   map.addSource('route', { type: 'geojson', data: FC() });
   map.addSource('route-alt', { type: 'geojson', data: FC() });
@@ -587,9 +671,11 @@ const FONDS = [['plan', 'Plan', 'OpenStreetMap, jour et nuit'], ['ign', 'Plan IG
 function menuFond(ouvrir) {
   const m = $('menuFond');
   if (ouvrir === false || (ouvrir !== true && !m.hidden)) { m.hidden = true; $('fabFond').setAttribute('aria-expanded', 'false'); return; }
-  m.innerHTML = FONDS.map(([k, n, s]) => '<button type="button" role="menuitemradio" aria-checked="' + (REG.fond === k) + '" data-f="' + k + '"><span><b>' + n + '</b><small>' + s + '</small></span></button>').join('');
+  m.innerHTML = FONDS.map(([k, n, s]) => '<button type="button" role="menuitemradio" aria-checked="' + (REG.fond === k) + '" data-f="' + k + '"><span><b>' + n + '</b><small>' + s + '</small></span></button>').join('')
+    + '<hr><button type="button" role="menuitemcheckbox" id="mfTrafic" aria-checked="' + (REG.trafic && (!!TRAFIC.cle || !!TRAFIC.secours)) + '"' + (TRAFIC.cle || TRAFIC.secours ? '' : ' disabled') + '><span><b>Trafic en temps réel</b><small>' + esc(texteTrafic()) + '</small></span></button>';
   m.hidden = false; $('fabFond').setAttribute('aria-expanded', 'true');
-  m.querySelectorAll('button').forEach(b => { b.onclick = () => { REG.fond = b.dataset.f; sauverReg(); appliquerFond(); menuFond(false); }; });
+  m.querySelectorAll('button[data-f]').forEach(b => { b.onclick = () => { REG.fond = b.dataset.f; sauverReg(); appliquerFond(); menuFond(false); }; });
+  on('mfTrafic', () => { REG.trafic = !REG.trafic; sauverReg(); appliquerTrafic(); menuFond(false); toast(REG.trafic ? 'Trafic affiché' : 'Trafic masqué'); });
 }
 $('fabFond').onclick = () => menuFond();
 
