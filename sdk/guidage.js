@@ -520,8 +520,8 @@ const CSS = `.gc{--gc-ui:#fff;--gc-tx:#0a1220;--gc-mu:#526073;--gc-bt:rgba(10,22
 .gc.sombre .gc-b.gc-fin{background:rgba(239,68,68,.18);color:#fca5a5}
 @media (min-width:760px){.gc-mid{justify-content:flex-end}.gc-droite{top:calc(env(safe-area-inset-top,0px) + 14px)}.gc-alerte{left:calc(min(540px,100% - 20px) + 22px);top:calc(env(safe-area-inset-top,0px) + 14px)}.gc-liste{max-height:calc(100dvh - var(--gc-bh,110px) - var(--gc-bas,130px) - 64px)}}`;
 const COUL = {
-  clair: { fond: '#eceff3', rue: '#ffffff', rueB: '#cfd6df', maj: '#ffe08a', majB: '#e0b34a', txt: '#3c4043', halo: '#ffffff', impair: '#8a4b0f', route: '#1a73e8', routeB: '#1557b0', moi: '#1a73e8', lent: '#f29900', bouche: '#e8453c', coupe: '#8b1111' },
-  sombre: { fond: '#0b1018', rue: '#2a3547', rueB: '#05080d', maj: '#4a5a75', majB: '#0b111a', txt: '#d3dbe6', halo: '#0b1018', impair: '#ffb86b', route: '#4c9bff', routeB: '#0b3a7a', moi: '#4c9bff', lent: '#ffb02e', bouche: '#ff5a4f', coupe: '#c0392b' }
+  clair: { fond: '#eceff3', rue: '#ffffff', rueB: '#cfd6df', maj: '#ffe08a', majB: '#e0b34a', txt: '#3c4043', halo: '#ffffff', impair: '#8a4b0f', route: '#1a73e8', routeB: '#1557b0', moi: '#e0262b', lent: '#f29900', bouche: '#e8453c', coupe: '#8b1111' },
+  sombre: { fond: '#0b1018', rue: '#2a3547', rueB: '#05080d', maj: '#4a5a75', majB: '#0b111a', txt: '#d3dbe6', halo: '#0b1018', impair: '#ffb86b', route: '#4c9bff', routeB: '#0b3a7a', moi: '#ff4b50', lent: '#ffb02e', bouche: '#ff5a4f', coupe: '#c0392b' }
 };
 const glyphOk = c => { const n = c.codePointAt(0); return n < 1024 || (n >= 7680 && n < 7936) || (n >= 8192 && n < 8448); };
 const sur = t => [...String(t || '')].map(c => glyphOk(c) ? c : [...c.normalize('NFD')].filter(glyphOk).join('')).join('');
@@ -714,7 +714,7 @@ function ouvrir(conteneur, ref, adresse, opts) {
     }
   };
   dessinerSig();
-  let pret = false, suivre = true, tSuivi = 0, affiche = null, anim = 0, enAttente = null, tPos = 0, fini = false, nordEnHaut = false, detailsOuvert = false;
+  let tRetour = 0, pret = false, suivre = true, tSuivi = 0, affiche = null, anim = 0, enAttente = null, tPos = 0, fini = false, nordEnHaut = false, detailsOuvert = false;
   /* aperçu : itinéraire préparé (PA), étape montrée (-1 = vue d'ensemble), démonstration (moteur MD, minuterie, position simulée) */
   let vue = 'direct', loin = false, PA = null, etape = -1, MD = null, lecture = null, simS = 0, simT = 0, demoProche = false;
   const actif = () => vue === 'apercu' && MD ? MD : M;
@@ -780,7 +780,7 @@ function ouvrir(conteneur, ref, adresse, opts) {
   map.on('rotate', boussole);
   /* rue où l'on roule, en bas de l'écran (cachée quand on a déplacé la carte) */
   const majPied = () => { const r = q('.gc-rue'); r.hidden = !suivre || !r.textContent || !q('.gc-centre').hidden; };
-  const lacher = e => { if (e && e.originalEvent && !fini) { suivre = false; tSuivi = Date.now(); q('.gc-centre').hidden = false; majPied(); } };
+  const lacher = e => { if (e && e.originalEvent && !fini && Date.now() - tRetour > 1500) { suivre = false; tSuivi = Date.now(); q('.gc-centre').hidden = false; majPied(); } };
   ['dragstart', 'zoomstart', 'rotatestart', 'pitchstart'].forEach(ev => map.on(ev, lacher));
   const recentrer = () => { suivre = true; q('.gc-centre').hidden = true; majPied(); if (vue === 'apercu' && !lecture) { montrerEtape(etape); return; } const e = actif().dernier; if (e) camera(e, 600); };
   q('.gc-centre').onclick = recentrer;
@@ -1083,21 +1083,33 @@ function ouvrir(conteneur, ref, adresse, opts) {
   if (opts.vue === 'apercu') passerApercu();
   else if ((opts.positions || 'navigateur') === 'navigateur') {
     if (!navigator.geolocation) message('Ce navigateur ne donne pas la position.');
-    else idGps = navigator.geolocation.watchPosition(g => position({ lat: g.coords.latitude, lng: g.coords.longitude, precision: g.coords.accuracy, cap: g.coords.heading, vitesse: g.coords.speed, t: g.timestamp }),
+    else lancerGps();
+  }
+  function lancerGps() {
+    idGps = navigator.geolocation.watchPosition(g => position({ lat: g.coords.latitude, lng: g.coords.longitude, precision: g.coords.accuracy, cap: g.coords.heading, vitesse: g.coords.speed, t: g.timestamp }),
       err => message(err.code === 1 ? 'Localisation refusée : autorisez-la pour être guidé.' : 'Recherche du signal GPS…'), { enableHighAccuracy: true, maximumAge: 1000, timeout: 20000 });
   }
   const perdu = setInterval(() => { if (!fini && vue === 'direct' && !loin && tPos && Date.now() - tPos > 15000) message('Signal GPS perdu…'); }, 5000);
   /* écran toujours allumé pendant le guidage */
   let verrou = null;
   const garder = async () => { try { if (navigator.wakeLock && document.visibilityState === 'visible') verrou = await navigator.wakeLock.request('screen'); } catch (x) { } };
-  const vis = () => { if (document.visibilityState === 'visible' && !fini) garder(); };
-  garder(); document.addEventListener('visibilitychange', vis);
+  /* retour dans l'appli : l'écran reste allumé, la carte se recentre seule sur la position (sans toucher « Recentrer ») et
+     le GPS repart s'il s'était endormi pendant que l'appli était fermée ; la progression reprend là où l'on est arrivé */
+  const vis = () => {
+    if (document.visibilityState !== 'visible' || fini) return;
+    garder();
+    if (vue !== 'direct' || Date.now() - tRetour < 800) return;
+    tRetour = Date.now();
+    if (idGps != null && (!tPos || Date.now() - tPos > 10000)) { try { navigator.geolocation.clearWatch(idGps); } catch (x) { } idGps = null; lancerGps(); }
+    recentrer();
+  };
+  garder(); document.addEventListener('visibilitychange', vis); window.addEventListener('pageshow', vis); window.addEventListener('focus', vis);
   function arreter(raison) {
     if (fini && !el.isConnected) return;
     fini = true; arreterLecture(); cancelAnimationFrame(anim); clearInterval(perdu); clearTimeout(tNum); clearTimeout(tMsg);
     if (idGps != null) try { navigator.geolocation.clearWatch(idGps); } catch (x) { }
     if (ro) try { ro.disconnect(); } catch (x) { }
-    document.removeEventListener('visibilitychange', vis);
+    document.removeEventListener('visibilitychange', vis); window.removeEventListener('pageshow', vis); window.removeEventListener('focus', vis);
     try { if (verrou) verrou.release(); } catch (x) { }
     if (parler && parler.taire) parler.taire();
     try { map.remove(); } catch (x) { }
