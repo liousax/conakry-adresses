@@ -216,9 +216,11 @@ function nomEtape(n) {
   if (typeof n === 'string') return joli(n);
   if (typeof n !== 'object') return '';
   const t = n.cpx_toponyme || n.cpx_toponyme_route_nommee, v = n.nom_1_droite || n.nom_1_gauche || n.nom, num = n.cpx_numero;
-  if (typeof t === 'string' && t.trim()) return joli(t);
-  if (typeof v === 'string' && v.trim()) return joli(v);
-  if (typeof num === 'string' && num.trim()) return num.trim();
+  /* certaines bretelles n'ont qu'un code interne de l'IGN (« 93A900151 ») : ce n'est pas un nom à annoncer ; A1, N2, D901 restent */
+  const nomOk = s => typeof s === 'string' && !!s.trim() && !(/\d{4,}/.test(s) && !/\s/.test(s.trim()));
+  if (nomOk(t)) return joli(t);
+  if (nomOk(v)) return joli(v);
+  if (nomOk(num)) return num.trim();
   return '';
 }
 
@@ -471,9 +473,24 @@ function couchesTextes(P) {
     T('l-ville', 'place', { type: 'symbol', minzoom: 4, maxzoom: 15, filter: ['==', ['get', 'class'], 'city'], layout: { 'text-field': NOM, 'text-font': POLICE, 'text-size': ['interpolate', ['linear'], ['zoom'], 5, 13, 12, 20], 'text-max-width': 8, 'symbol-sort-key': ['coalesce', ['get', 'rank'], 99] }, paint: { 'text-color': P.tx, 'text-halo-color': P.halo, 'text-halo-width': 2 } })
   ];
 }
-const nuitActive = () => REG.theme === 'nuit' || (REG.theme === 'auto' && window.matchMedia && matchMedia('(prefers-color-scheme: dark)').matches);
+/* thème « Auto » : clair le jour, sombre la nuit, d'après la hauteur du soleil là où l'on est (comme sur l'écran d'une
+   voiture), et non d'après le mode sombre du téléphone. Formule astronomique simplifiée, précise à un degré près. */
+let posTheme = null;
+function hauteurSoleil(lat, lng, date) {
+  const n = date.getTime() / 86400000 - 10957.5, L = (280.46 + 0.9856474 * n) % 360, g = ((357.528 + 0.9856003 * n) % 360) * RAD;
+  const lambda = (L + 1.915 * Math.sin(g) + 0.02 * Math.sin(2 * g)) * RAD, eps = (23.439 - 0.0000004 * n) * RAD;
+  const ra = Math.atan2(Math.cos(eps) * Math.sin(lambda), Math.cos(lambda)), dec = Math.asin(Math.sin(eps) * Math.sin(lambda));
+  const ha = ((18.697374558 + 24.06570982441908 * n) % 24) * 15 * RAD + lng * RAD - ra;
+  return Math.asin(Math.sin(lat * RAD) * Math.sin(dec) + Math.cos(lat * RAD) * Math.cos(dec) * Math.cos(ha)) / RAD;
+}
+const nuitActive = () => {
+  if (REG.theme !== 'auto') return REG.theme === 'nuit';
+  const v = posTheme || lire(CLE.vue, null) || {}, ok = okLatLng(v.lat, v.lng);
+  return hauteurSoleil(ok ? v.lat : 48.86, ok ? v.lng : 2.35, new Date()) < -3;
+};
 function appliquerTheme() { document.documentElement.dataset.theme = nuitActive() ? 'dark' : 'light'; const m = document.querySelector('meta[name="theme-color"]'); if (m) m.content = nuitActive() ? '#05080d' : '#12a05c'; }
 appliquerTheme();
+let nuitPeinte = nuitActive();
 const ATTR_OFM = '<a href="https://openfreemap.org" target="_blank" rel="noopener">OpenFreeMap</a> © <a href="https://openmaptiles.org" target="_blank" rel="noopener">OpenMapTiles</a>, données © <a href="https://www.openstreetmap.org/copyright" target="_blank" rel="noopener">OpenStreetMap</a>';
 function styleCarte() {
   const P = nuitActive() ? PAL.nuit : PAL.jour;
@@ -532,6 +549,8 @@ function appliquerPalette() {
   for (const l of couchesBase(P).concat(couchesTextes(P))) for (const [k, v] of Object.entries(l.paint || {})) { try { map.setPaintProperty(l.id, k, v); } catch (e) { /* propriété absente */ } }
   majCouleursTrajet();
 }
+function majThemeAuto() { const n = nuitActive(); if (n === nuitPeinte) return; nuitPeinte = n; appliquerTheme(); appliquerPalette(); }
+setInterval(majThemeAuto, 120000);
 function majCouleursTrajet() {
   if (!map.getLayer('route')) return;
   map.setPaintProperty('route', 'line-color', css('--route')); map.setPaintProperty('route-c', 'line-color', css('--route-c'));
@@ -591,13 +610,13 @@ function dessinerMoi() {
   if (!moi) return;
   if (!me) {
     const el = document.createElement('div'); el.className = 'me';
-    el.innerHTML = '<svg viewBox="0 0 40 40" aria-hidden="true"><path d="M20 4 33 34 20 27 7 34z" fill="' + css('--moi') + '" stroke="#fff" stroke-width="3" stroke-linejoin="round"/></svg>';
+    el.innerHTML = '<svg viewBox="0 0 40 40" aria-hidden="true"><path d="M20 4 33 34 20 27 7 34z" fill="' + css('--fleche') + '" stroke="#fff" stroke-width="3" stroke-linejoin="round"/></svg>';
     me = new maplibregl.Marker({ element: el, rotationAlignment: 'map', pitchAlignment: 'map' });
   }
-  me.setLngLat([moi.lng, moi.lat]).addTo(map);
+  me.setLngLat(G.actif && G.pt ? G.pt : [moi.lng, moi.lat]).addTo(map);
   const el = me.getElement(), fl = G.actif;
   el.classList.toggle('cap', fl);
-  if (fl) { const p = el.querySelector('path'); if (p) p.setAttribute('fill', css('--moi')); me.setRotation(G.cap || 0); } else me.setRotation(0);
+  if (fl) { const p = el.querySelector('path'); if (p) p.setAttribute('fill', css('--fleche')); me.setRotation(G.cap || 0); } else me.setRotation(0);
 }
 let marquesAcces = [];
 function majMarquesAcces() {
@@ -1030,7 +1049,7 @@ function okPos(p) {
        (à l'arrêt, le GPS bouge de quelques mètres : ce n'est pas de la vitesse) */
     if (n.vit === null) n.vit = dt > 0.4 && dt < 15 ? (n.acc <= 60 && d >= 1.5 ? Math.min(d / dt, 70) : 0) : moi.vit;
   }
-  moi = n; dessinerMoi();
+  moi = n; posTheme = n; majThemeAuto(); dessinerMoi();
   while (attentes.length) attentes.shift().res(n);
   if (G.actif) G.position(n); else majVitAccueil();
 }
@@ -1074,7 +1093,7 @@ function parler(t) {
 /* ---------- le guidage, comme Waze et Coyote ----------
    La position GPS est projetée sur le trajet ; on en tire la prochaine manœuvre, le temps restant et l'heure d'arrivée.
    Annonces : loin (selon la vitesse), à mi-distance, puis juste avant. Hors du trajet plusieurs fois de suite : nouveau calcul. */
-const G = { actif: false, voix: true, route: null, dest: null, consigne: '', i: 0, s: 0, hors: 0, annonces: new Map(), suit: true, arrive: false, recalcul: false, dernierRecalcul: 0, wake: null, cap: 0 };
+const G = { actif: false, voix: true, route: null, dest: null, consigne: '', i: 0, s: 0, hors: 0, annonces: new Map(), suit: true, arrive: false, recalcul: false, dernierRecalcul: 0, wake: null, cap: 0, pt: null, tDernier: 0, retour: 0 };
 function projeter(r, p, i0) {
   const kx = 111320 * Math.cos(p.lat * RAD), ky = 110574, n = r.coords.length;
   const capRef = p.vit !== null && p.vit > 2 ? (p.cap !== null ? p.cap : p.capCalc) : null;
@@ -1095,7 +1114,23 @@ function projeter(r, p, i0) {
   if (!b || b.d > 50) { const g = tester(0, n - 1); if (g && (!b || g.sc < b.sc)) { b = g; loin = true; } }
   const seg = r.cum[b.i + 1] - r.cum[b.i];
   const A = r.coords[b.i], B = r.coords[b.i + 1];
-  return { i: b.i, s: r.cum[b.i] + b.t * seg, d: b.d, cap: capEntre(pt(A), pt(B)), loin };
+  return { i: b.i, s: r.cum[b.i] + b.t * seg, d: b.d, cap: capEntre(pt(A), pt(B)), loin, pt: [A[0] + b.t * (B[0] - A[0]), A[1] + b.t * (B[1] - A[1])] };
+}
+/* direction de la ligne juste devant soi (vers un point à une quinzaine de mètres) : la flèche ne tremble pas dans les courbes */
+function capDevant(r, pr) {
+  let a = pt(pr.pt), cumul = 0;
+  for (let k = pr.i + 1; k < r.coords.length; k++) {
+    const b = pt(r.coords[k]), d = dist(a, b);
+    if (cumul + d >= 15 || k === r.coords.length - 1) return d + cumul > 1 ? capEntre(pt(pr.pt), b) : pr.cap;
+    cumul += d; a = b;
+  }
+  return pr.cap;
+}
+/* le trajet déjà parcouru s'efface : la ligne part de la flèche */
+function majTraceRestant(pr) {
+  const src = map.getSource('route'); if (!src || !G.route) return;
+  const reste = [pr.pt].concat(G.route.coords.slice(pr.i + 1));
+  src.setData(FC(reste.length > 1 ? [ligneFC(reste)] : []));
 }
 function resteTemps(r, s) {
   if (!r.steps.length) return r.duree * Math.max(0, r.long - s) / Math.max(1, r.long);
@@ -1111,7 +1146,7 @@ const rueActuelle = (r, s) => { let nom = ''; for (const st of r.steps) { if (st
 function prochaine(r, s) { const k = r.mans.findIndex(m => m.d0 > s + 3); return k < 0 ? -1 : k; }
 G.demarrer = function (route, dest, consigne, depart) {
   G.actif = true; G.route = route; G.dest = dest; G.consigne = consigne || ''; G.depart = depart || null;
-  G.i = 0; G.s = 0; G.hors = 0; G.annonces = new Map(); G.suit = true; G.arrive = false; G.recalcul = false; G.dernierRecalcul = 0; G.voix = REG.voix; G.cap = map.getBearing();
+  G.i = 0; G.s = 0; G.hors = 0; G.annonces = new Map(); G.suit = true; G.arrive = false; G.recalcul = false; G.dernierRecalcul = 0; G.voix = REG.voix; G.cap = map.getBearing(); G.pt = null; G.tDernier = 0;
   S.consigne = '';
   document.body.classList.add('guidage'); replierCredits();
   ['gHaut', 'gBas'].forEach(id => { $(id).hidden = false; });
@@ -1169,10 +1204,16 @@ G.position = function (p) {
   const pr = projeter(r, p, G.i);
   const seuilHors = r.mode === 'voiture' ? Math.max(40, Math.min(p.acc * 1.5, 80)) : Math.max(25, Math.min(p.acc * 1.2, 60));
   /* une position rattachée à un bout du trajet loin de là où l'on était (boucle, saut du GPS) compte comme hors trajet :
-     mieux vaut recalculer que sauter des manœuvres */
-  const saut = pr.loin && Math.abs(pr.s - G.s) > 300;
-  if (pr.d > seuilHors || saut) G.hors++; else { G.hors = 0; G.i = pr.i; G.s = Math.max(G.s - 30, pr.s); }
-  const cap = p.vit !== null && p.vit > 1.5 ? (p.cap !== null ? p.cap : (fini(p.capCalc) ? p.capCalc : pr.cap)) : (G.hors ? G.cap : pr.cap);
+     mieux vaut recalculer que sauter des manœuvres. Sauf un bond en avant plausible : au retour dans l'appli, le GPS
+     s'était arrêté pendant qu'on roulait (au plus 45 m/s en moyenne depuis la dernière position sur le trajet) */
+  const ecart = G.tDernier ? Math.max(0, (p.t - G.tDernier) / 1000) : 0;
+  const bond = pr.s > G.s && pr.s - G.s <= 300 + ecart * 45;
+  const saut = pr.loin && Math.abs(pr.s - G.s) > 300 && !bond;
+  if (pr.d > seuilHors || saut) { G.hors++; G.pt = null; }
+  else { G.hors = 0; G.i = pr.i; G.s = Math.max(G.s - 30, pr.s); G.pt = pr.pt; G.tDernier = p.t; majTraceRestant(pr); }
+  /* sur le trajet, la flèche est posée sur la ligne et suit sa direction (le GPS dérive d'une voie à l'autre) ;
+     hors du trajet, elle suit le GPS */
+  const cap = G.pt ? capDevant(r, pr) : p.vit !== null && p.vit > 1.5 ? (p.cap !== null ? p.cap : (fini(p.capCalc) ? p.capCalc : pr.cap)) : G.cap;
   G.cap = fini(cap) ? cap : G.cap;
   dessinerMoi();
   const s = G.s, rest = r.long - s;
@@ -1193,7 +1234,7 @@ function suivreCamera(p) {
   const pied = G.route.mode === 'pieton', v = p.vit || 0;
   const z = pied ? 18 : v > 25 ? 15.4 : v > 14 ? 16.2 : 17;
   const h = $('gHaut').offsetHeight || 100, b = $('gBas').offsetHeight || 80;
-  map.easeTo({ center: [p.lng, p.lat], bearing: G.cap, pitch: pied ? 30 : 50, zoom: z, padding: { top: h + Math.round(innerHeight * 0.22), bottom: b + 16, left: 20, right: 20 }, duration: 900, easing: t => t, essential: true });
+  map.easeTo({ center: G.pt || [p.lng, p.lat], bearing: G.cap, pitch: pied ? 30 : 50, zoom: z, padding: { top: h + Math.round(innerHeight * 0.22), bottom: b + 16, left: 20, right: 20 }, duration: 900, easing: t => t, essential: true });
 }
 async function recalculer(p) {
   G.recalcul = true; G.dernierRecalcul = Date.now();
@@ -1201,7 +1242,7 @@ async function recalculer(p) {
   try {
     const routes = await calculer({ lat: p.lat, lng: p.lng }, G.dest, G.route.mode, null, true);
     if (!G.actif) return;
-    G.route = routes[0]; G.i = 0; G.s = 0; G.hors = 0; G.annonces = new Map();
+    G.route = routes[0]; G.i = 0; G.s = 0; G.hors = 0; G.annonces = new Map(); G.pt = null; G.tDernier = 0;
     dessinerRoutes([G.route], 0);
     parler('Nouvel itinéraire.');
   } catch (e) { if (G.actif) toast('Recalcul impossible pour l’instant : nouvel essai dans quelques secondes.'); }
@@ -1241,7 +1282,7 @@ function vueArrivee(p, c) {
   map.easeTo({ center: [d.lng, d.lat], zoom: 18, pitch: 0, bearing: 0, padding: ZERO, offset: decalage(), duration: 800 });
 }
 function quitterEcranGuidage() {
-  G.actif = false;
+  G.actif = false; G.pt = null;
   document.body.classList.remove('guidage');
   ['gHaut', 'gBas', 'gRecentrer', 'vit', 'ici'].forEach(id => { $(id).hidden = true; });
   libererEcran(); dessinerMoi();
@@ -1266,12 +1307,23 @@ const voirEtapes = () => {
   $('modal').hidden = false; on('mNon', () => { $('modal').hidden = true; });
 };
 $('gEtapes').onclick = voirEtapes; $('gMan').onclick = voirEtapes;
-const arretSuivi = e => { if (G.actif && e && e.originalEvent) { G.suit = false; $('gRecentrer').hidden = false; } };
+const arretSuivi = e => { if (G.actif && e && e.originalEvent && Date.now() - G.retour > 1500) { G.suit = false; $('gRecentrer').hidden = false; } };
 map.on('dragstart', arretSuivi); map.on('rotatestart', arretSuivi);
 $('gRecentrer').onclick = () => { G.suit = true; $('gRecentrer').hidden = true; if (moi) suivreCamera(moi); };
 async function verrouEcran() { try { if ('wakeLock' in navigator) { G.wake = await navigator.wakeLock.request('screen'); } } catch (e) { G.wake = null; } }
 function libererEcran() { try { if (G.wake) G.wake.release(); } catch (e) { /* rien */ } G.wake = null; }
-document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'visible' && G.actif) verrouEcran(); });
+/* retour dans l'appli pendant un guidage : l'écran reste allumé, la carte se recentre seule sur la position
+   (sans toucher « Recentrer ») et le GPS repart s'il s'était endormi */
+function auRetour() {
+  if (document.visibilityState !== 'visible' || !G.actif || Date.now() - G.retour < 800) return;
+  G.retour = Date.now(); verrouEcran();
+  G.suit = true; $('gRecentrer').hidden = true;
+  if (!moi || Date.now() - moi.t > 10000) { arreterSuivi(); demarrerSuivi(); }
+  if (moi) suivreCamera(moi);
+}
+document.addEventListener('visibilitychange', auRetour);
+window.addEventListener('pageshow', auRetour);
+window.addEventListener('focus', auRetour);
 
 /* ---------- paramètres ---------- */
 function ouvrirParam() { rendreParam(); $('param').hidden = false; }
@@ -1285,7 +1337,7 @@ function rendreParam() {
     + '<div class="reglage"><div class="r-ligne"><span>Guidage vocal<small>' + (VOIX.ok ? 'Les annonces en français' : 'Pas de voix sur ce navigateur') + '</small></span>' + inter('sVoix', REG.voix) + '</div></div>'
     + '<h3>Carte</h3>'
     + '<div class="reglage"><div class="r-ligne">Fond de carte</div>' + seg('sFond', REG.fond, [['plan', 'Plan'], ['ign', 'Plan IGN'], ['photo', 'Photo']]) + '</div>'
-    + '<div class="reglage"><div class="r-ligne">Thème</div>' + seg('sTheme', REG.theme, [['auto', 'Auto'], ['jour', 'Jour'], ['nuit', 'Nuit']]) + '</div>'
+    + '<div class="reglage"><div class="r-ligne"><span>Thème<small>Auto : clair le jour, sombre la nuit</small></span></div>' + seg('sTheme', REG.theme, [['auto', 'Auto'], ['jour', 'Jour'], ['nuit', 'Nuit']]) + '</div>'
     + '<div class="reglage"><div class="r-ligne"><span>Montrer le dernier mètre<small>Les accès enregistrés, à partir du zoom de la rue</small></span>' + inter('sAcc', REG.acces) + '</div></div>'
     + '<h3>Adresses enregistrées</h3><div class="reglage">' + enr('domicile', 'Domicile') + enr('travail', 'Travail') + '<div class="r-ligne"><span>Favoris<small>' + e.favoris.length + ' adresse' + (e.favoris.length > 1 ? 's' : '') + '</small></span></div></div>'
     + '<h3>Mes données</h3><div class="reglage">'
@@ -1304,7 +1356,7 @@ function rendreParam() {
   const segs = (id, f) => $(id).querySelectorAll('button').forEach(b => { b.onclick = () => { f(b.dataset.v); rendreParam(); }; });
   segs('sMode', v => { REG.mode = v; S.mode = null; sauverReg(); });
   segs('sFond', v => { REG.fond = v; sauverReg(); appliquerFond(); });
-  segs('sTheme', v => { REG.theme = v; sauverReg(); appliquerTheme(); appliquerPalette(); });
+  segs('sTheme', v => { REG.theme = v; sauverReg(); nuitPeinte = nuitActive(); appliquerTheme(); appliquerPalette(); });
   on('sVoix', () => { REG.voix = !REG.voix; sauverReg(); rendreParam(); });
   on('sAcc', () => { REG.acces = !REG.acces; sauverReg(); majMarquesAcces(); rendreParam(); });
   $('pCorps').querySelectorAll('[data-chg]').forEach(b => { b.onclick = () => { $('param').hidden = true; ouvrirRecherche(b.dataset.chg); }; });
@@ -1328,7 +1380,6 @@ function rendreParam() {
 }
 $('btnParam').onclick = ouvrirParam;
 $('pRetour').onclick = () => { $('param').hidden = true; if (S.vue === 'accueil') vueAccueil(); };
-if (window.matchMedia) { try { matchMedia('(prefers-color-scheme: dark)').addEventListener('change', () => { if (REG.theme === 'auto') { appliquerTheme(); appliquerPalette(); } }); } catch (e) { /* ancien navigateur */ } }
 
 /* ---------- touches, liens, bienvenue ---------- */
 document.addEventListener('keydown', e => {

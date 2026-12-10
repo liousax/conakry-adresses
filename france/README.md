@@ -6,8 +6,11 @@ L'édition française d'Itina Geo : la carte de navigation d'Itina, sur les donn
 - **Itinéraires** : le service de calcul d'itinéraire de la Géoplateforme (`data.geopf.fr/navigation/itineraire`, ressource `bdtopo-osrm`, BD TOPO de l'IGN), en voiture et à pied, le plus rapide et le plus court. En secours, pour la voiture seulement, le serveur de démonstration OSRM (données OpenStreetMap).
 - **Guidage** : comme Waze et Coyote. La position GPS suit le trajet, le bandeau donne la prochaine manœuvre et la suivante, l'heure d'arrivée et le temps restant, la voix annonce en français (loin, à mi-distance, juste avant). Un nouvel itinéraire se calcule tout seul quand on s'écarte du trajet. L'écran reste allumé pendant le guidage. Si l'IGN n'envoie pas la consigne d'une étape, le virage est déduit du tracé (angle entre les deux tronçons).
 - **Compteur de vitesse** : sur l'écran d'accueil quand le GPS suit la position (comme Itina Geo Guinée), et pendant le guidage en voiture.
+- **Flèche de position** : rouge, posée sur la ligne du trajet et orientée comme elle (le GPS dérive d'une voie à l'autre) ; hors du trajet, elle suit le GPS. Le trajet déjà parcouru s'efface.
+- **Retour dans l'appli** pendant un guidage : la carte se recentre seule sur la position, le GPS repart s'il s'était endormi, et la progression reprend là où l'on est arrivé (bond en avant accepté s'il est plausible, au plus 45 m/s en moyenne).
 - **Noms des rues** : les noms de la BD TOPO (« R DE VAUGIRARD ») sont remis en forme (« Rue de Vaugirard »).
 - **Dernier mètre** : entrées, bâtiments et escaliers, accès parking, endroits où s'arrêter, points de prise en charge et de remise. Ils s'affichent sur la carte à partir du zoom de la rue et à l'arrivée.
+- **Thème « Auto »** : clair le jour, sombre la nuit, d'après la hauteur du soleil là où l'on est (et non le mode sombre du téléphone). « Jour » ou « Nuit » le fixent.
 - **Fonds de carte** : plan OpenFreeMap (données OpenStreetMap, jour et nuit), Plan IGN, photographies aériennes de l'IGN. Si OpenFreeMap ne répond pas, la carte s'ouvre quand même : le trajet se dessine et les autres fonds restent disponibles.
 
 La page ne marche que sur un vrai site en https (GitHub Pages par exemple) : le GPS et les services de l'IGN y sont permis. Dans l'aperçu de Claude, la carte, le GPS et les services sont bloqués.
