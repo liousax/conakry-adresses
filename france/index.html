@@ -240,6 +240,10 @@ details.etapes li span:last-child{color:var(--muted);white-space:nowrap;font-var
 .g-recentrer{position:fixed;z-index:41;left:50%;transform:translateX(-50%);bottom:calc(env(safe-area-inset-bottom,0px) + 96px);height:46px;padding:0 18px;border-radius:999px;color:var(--fg);font:750 15px var(--font);display:flex;align-items:center;gap:8px;cursor:pointer}
 .vit{position:fixed;z-index:39;left:max(14px,env(safe-area-inset-left,0px));bottom:calc(env(safe-area-inset-bottom,0px) + 98px);width:64px;height:64px;border-radius:50%;color:var(--fg);display:grid;align-content:center;justify-items:center;line-height:1;pointer-events:none}
 .vit b{font:800 23px var(--font);font-variant-numeric:tabular-nums}.vit small{font:600 10px var(--font);color:var(--muted);margin-top:2px}
+/* flèche de position pendant le guidage : rouge, bordée de blanc */
+:root{--fleche:#e0262b}:root[data-theme="dark"]{--fleche:#ff4b50}
+/* « Recentrer » au-dessus du nom de la rue, pour ne plus le cacher */
+.g-recentrer{bottom:calc(env(safe-area-inset-bottom,0px) + 152px)}
 /* compteur : sur l'accueil, au-dessus de la feuille et des crédits (i) ; pendant le guidage, au-dessus du (i) */
 body:not(.guidage) .vit{bottom:calc(var(--feuille,160px) + 64px)}
 body.guidage .vit{bottom:calc(env(safe-area-inset-bottom,0px) + 126px)}
