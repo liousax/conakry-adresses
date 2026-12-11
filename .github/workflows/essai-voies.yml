@@ -1,0 +1,15 @@
+# Temporaire (branche voies-france) : vérifie les voies renvoyées par OSRM avant d'écrire l'affichage des voies.
+name: essai voies (temporaire)
+on:
+  push:
+    branches: [voies-france]
+    paths: ['outils/essai-voies/**', '.github/workflows/essai-voies.yml']
+permissions:
+  contents: read
+jobs:
+  essai:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683 # v4.2.2
+      - run: node outils/essai-voies/essayer.mjs
