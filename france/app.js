@@ -1230,6 +1230,92 @@ function resteTemps(r, s) {
 }
 const rueActuelle = (r, s) => { let nom = ''; for (const st of r.steps) { if (st.d0 <= s + 1) nom = st.nom || nom; else break; } return nom; };
 function prochaine(r, s) { const k = r.mans.findIndex(m => m.d0 > s + 3); return k < 0 ? -1 : k; }
+
+/* ---------- les voies à prendre, en gras, comme sur les panneaux ----------
+   Les flèches peintes au sol viennent d'OpenStreetMap (étiquettes turn:lanes), lues par le serveur de démonstration
+   d'OSRM en recalant des points du trajet de l'IGN (« map matching »). Vie privée : ni le départ ni l'arrivée ne sont
+   envoyés, seulement des points du trajet à plus de 150 mètres de chaque bout, par tranches de 25 km au fil de la
+   route. Voiture seulement. Les voies s'affichent sous le bandeau pour la prochaine manœuvre, à moins d'un kilomètre. */
+const OSRM_MATCH = 'https://router.project-osrm.org/match/v1/driving/', VOIES_TRANCHE = 25000, VOIES_PAS = 250, VOIES_BOUT = 150;
+const FL_DROIT = 'M12 30V7M6.5 12.5 12 7l5.5 5.5', FL_LEGER = 'M12 30V19l6.5-8.5M12.8 10.5h5.7v5.7', FL_TOUR = 'M12 30V19q0-6 6-6h4M17.5 8.5 22 13l-4.5 4.5',
+  FL_SERRE = 'M12 30V12l7.5 7.5M19.5 13.5v6h-6', FL_DEMI = 'M16 30V13a4.5 4.5 0 0 0-9 0v9M3.5 18.5 7 22l3.5-3.5';
+/* indication d'OSRM → [tracé de la flèche, en miroir pour la gauche] */
+const FL_VOIE = { none: [FL_DROIT, false], straight: [FL_DROIT, false], 'slight right': [FL_LEGER, false], right: [FL_TOUR, false], 'sharp right': [FL_SERRE, false],
+  'slight left': [FL_LEGER, true], left: [FL_TOUR, true], 'sharp left': [FL_SERRE, true], uturn: [FL_DEMI, false] };
+let voiesDerniere = 0;   // heure de la dernière demande : au plus une toutes les 15 secondes, sauf au départ du guidage
+function pointA(r, s) {
+  const c = r.coords, cum = r.cum; let k = 0;
+  while (k < c.length - 2 && cum[k + 1] < s) k++;
+  const l = Math.max(1e-9, cum[k + 1] - cum[k]), t = Math.min(1, Math.max(0, (s - cum[k]) / l));
+  return [c[k][0] + t * (c[k + 1][0] - c[k][0]), c[k][1] + t * (c[k + 1][1] - c[k][1])];
+}
+async function chargerVoies(route, depuis) {
+  if (!route || route.mode !== 'voiture' || !Array.isArray(route.cum) || !Array.isArray(route.coords) || route.coords.length < 2 || route.voiesEnCours) return;
+  if (!Array.isArray(route.voies)) route.voies = [];
+  const debut = Math.max(VOIES_BOUT, depuis || 0), fin = Math.min(route.long - VOIES_BOUT, debut + VOIES_TRANCHE);
+  route.voiesFin = fin;
+  if (!(fin - debut >= 200)) { route.voiesFin = route.long; return; }
+  const n = Math.min(101, Math.max(2, Math.ceil((fin - debut) / VOIES_PAS) + 1)), pts = [];
+  for (let k = 0; k < n; k++) pts.push(pointA(route, debut + (fin - debut) * k / (n - 1)));
+  const url = OSRM_MATCH + pts.map(q => q[0].toFixed(6) + ',' + q[1].toFixed(6)).join(';') + '?steps=true&overview=false&tidy=true&radiuses=' + pts.map(() => 25).join(';');
+  route.voiesEnCours = true; voiesDerniere = Date.now();
+  try {
+    const j = await fetchJSON(url, null, 15000);
+    if (!j || j.code !== 'Ok' || !Array.isArray(j.matchings)) return;
+    let i0 = 0;
+    for (const m of j.matchings) for (const l of (m && Array.isArray(m.legs) ? m.legs : [])) for (const st of (l && Array.isArray(l.steps) ? l.steps : [])) for (const it of (st && Array.isArray(st.intersections) ? st.intersections : [])) {
+      const voies = it && Array.isArray(it.lanes) ? it.lanes : null;
+      if (!voies || voies.length < 2 || voies.length > 12 || !Array.isArray(it.location)) continue;
+      const nOk = voies.filter(v => v && v.valid === true).length; if (!nOk || nOk === voies.length) continue;   // pas de choix de voie ici
+      const q = { lat: +it.location[1], lng: +it.location[0], vit: null, cap: null }; if (!okLatLng(q.lat, q.lng)) continue;
+      const pr = projeter(route, q, i0); if (pr.d > 30) continue;
+      /* même sens que le trajet (bearings[in] pointe vers l'arrière, sur la route d'arrivée) : jamais les voies d'en face.
+         On compare au cap du trajet juste avant le carrefour : le nœud d'OpenStreetMap peut tomber quelques mètres après le virage de l'IGN. */
+      const b = Array.isArray(it.bearings) && Number.isInteger(it.in) ? +it.bearings[it.in] : NaN;
+      if (fini(b)) {
+        const arr = (b + 180) % 360, sA = Math.max(0, pr.s - 40), sB = Math.max(0, pr.s - 5);
+        const avant = sB - sA > 10 ? capEntre(pt(pointA(route, sA)), pt(pointA(route, sB))) : pr.cap;
+        if (Math.min(Math.abs(ecartCap(arr, avant)), Math.abs(ecartCap(arr, pr.cap))) > 60) continue;
+      }
+      i0 = pr.i;
+      if (route.voies.some(x => Math.abs(x.s - pr.s) < 40)) continue;   // un même carrefour compte souvent deux nœuds proches
+      route.voies.push({ s: pr.s, voies: voies.map(v => ({ ok: !!v && v.valid === true, ind: (v && Array.isArray(v.indications) ? v.indications : []).map(String).filter(x => Object.prototype.hasOwnProperty.call(FL_VOIE, x)).slice(0, 4) })) });
+    }
+    route.voies.sort((x, y) => x.s - y.s);
+  } catch (e) {
+    route.voiesFin = debut; route.voiesPause = Date.now() + 60000;   // réseau absent : nouvel essai dans une minute
+  } finally {
+    route.voiesEnCours = false;
+    if (G.actif && G.route === route) majVoies();
+  }
+}
+function dessinVoie(v) {
+  const traits = (v.ind.length ? v.ind : ['none']).map(x => '<path d="' + FL_VOIE[x][0] + '"' + (FL_VOIE[x][1] ? ' transform="matrix(-1 0 0 1 24 0)"' : '') + '/>').join('');
+  return '<span class="' + (v.ok ? 'oui' : 'non') + '"><svg viewBox="0 0 24 32" aria-hidden="true">' + traits + '</svg></span>';
+}
+function texteVoies(vs) {
+  const ok = vs.map(x => x.ok), n = ok.filter(Boolean).length, a = ok.indexOf(true), b = ok.lastIndexOf(true);
+  const ou = b - a + 1 !== n ? '' : b === vs.length - 1 ? ', à droite' : a === 0 ? ', à gauche' : ', au milieu';
+  return 'Voies à prendre : ' + n + ' sur ' + vs.length + ou;
+}
+function majVoies() {
+  const el = $('gVoies'), r = G.route;
+  if (!G.actif || !r || r.mode !== 'voiture') { el.hidden = true; el.dataset.s = ''; return; }
+  /* la tranche suivante, 5 km avant la fin de celle qu'on a */
+  if (Array.isArray(r.voies) && !r.voiesEnCours && fini(r.voiesFin) && r.voiesFin < r.long - VOIES_BOUT && G.s > r.voiesFin - 5000 && Date.now() > Math.max(r.voiesPause || 0, voiesDerniere + 15000)) chargerVoies(r, Math.max(G.s, r.voiesFin - 500));
+  const k = prochaine(r, G.s), m = k >= 0 ? r.mans[k] : null, d = m ? m.d0 - G.s : Infinity;
+  let v = null;
+  if (m && m.type !== 'arrive' && !G.hors && d <= 1000 && Array.isArray(r.voies)) for (const x of r.voies) if (Math.abs(x.s - m.d0) <= 90 && (!v || Math.abs(x.s - m.d0) < Math.abs(v.s - m.d0))) v = x;
+  if (!v) { el.hidden = true; el.dataset.s = ''; return; }
+  const cle = String(Math.round(v.s));
+  if (el.dataset.s !== cle) {
+    el.innerHTML = v.voies.map(dessinVoie).join('<i aria-hidden="true"></i>');
+    el.classList.toggle('serre', v.voies.length > 6);
+    el.setAttribute('aria-label', texteVoies(v.voies));
+    el.dataset.s = cle;
+  }
+  el.hidden = false;
+}
 G.demarrer = function (route, dest, consigne, depart) {
   G.actif = true; G.route = route; G.dest = dest; G.consigne = consigne || ''; G.depart = depart || null;
   G.i = 0; G.s = 0; G.hors = 0; G.annonces = new Map(); G.suit = true; G.arrive = false; G.recalcul = false; G.dernierRecalcul = 0; G.voix = REG.voix; G.cap = map.getBearing(); G.pt = null; G.tDernier = 0;
@@ -1245,6 +1331,7 @@ G.demarrer = function (route, dest, consigne, depart) {
   const m0 = route.mans[0];
   if (depart) $('ici').hidden = true;
   majBandeau(0, m0 ? m0.d0 : route.long);
+  $('gVoies').hidden = true; $('gVoies').dataset.s = ''; if (!Array.isArray(route.voies)) chargerVoies(route, 0);
   parler('C’est parti. ' + (m0 && m0.type !== 'arrive' ? 'Dans ' + distanceVoix(m0.d0) + ', ' + minuscule(texteMan(m0, true)) + '.' : 'Suivez l’itinéraire.'));
   if (m0) G.annonces.set(m0, { loin: true, moyen: m0.d0 < 600, pres: false });
   demarrerSuivi();
@@ -1307,7 +1394,7 @@ G.position = function (p) {
   if (G.hors >= 3 && !G.recalcul && Date.now() - G.dernierRecalcul > 8000) recalculer(p);
   const k = prochaine(r, s);
   const m = k >= 0 ? r.mans[k] : null, d = m ? m.d0 - s : rest;
-  majBandeau(k, d); majBas(s);
+  majBandeau(k, d); majBas(s); majVoies();
   if (m) annoncer(m, d, p, r.mans[k + 1]);
   const rue = rueActuelle(r, s);
   $('ici').hidden = !rue || G.hors > 0; $('ici').textContent = rue;
@@ -1330,6 +1417,8 @@ async function recalculer(p) {
     if (!G.actif) return;
     G.route = routes[0]; G.i = 0; G.s = 0; G.hors = 0; G.annonces = new Map(); G.pt = null; G.tDernier = 0;
     dessinerRoutes([G.route], 0);
+    $('gVoies').hidden = true; $('gVoies').dataset.s = '';
+    if (Date.now() - voiesDerniere > 15000) chargerVoies(G.route, 0); else { G.route.voies = []; G.route.voiesFin = 0; }   // sinon, un peu plus tard
     parler('Nouvel itinéraire.');
   } catch (e) { if (G.actif) toast('Recalcul impossible pour l’instant : nouvel essai dans quelques secondes.'); }
   finally { G.recalcul = false; }
@@ -1370,7 +1459,7 @@ function vueArrivee(p, c) {
 function quitterEcranGuidage() {
   G.actif = false; G.pt = null;
   document.body.classList.remove('guidage');
-  ['gHaut', 'gBas', 'gRecentrer', 'vit', 'ici'].forEach(id => { $(id).hidden = true; });
+  ['gHaut', 'gBas', 'gRecentrer', 'vit', 'ici', 'gVoies'].forEach(id => { $(id).hidden = true; });
   libererEcran(); dessinerMoi();
 }
 G.arreter = function () {
@@ -1435,7 +1524,7 @@ function rendreParam() {
     + '<h3>À propos</h3><div class="apropos">'
     + '<p><b style="color:var(--fg)">Itina Geo France</b>, l’édition française d’Itina Geo, la carte de navigation d’Itina (Aïssam Tech).</p>'
     + '<ul><li>Adresses : <a href="https://adresse.data.gouv.fr" target="_blank" rel="noopener">Base Adresse Nationale</a>, par le service de géocodage de la Géoplateforme (IGN), licence ouverte Etalab.</li>'
-    + '<li>Itinéraires : calcul d’itinéraire de la Géoplateforme (IGN, BD TOPO). En secours, pour la voiture : serveur de démonstration <a href="https://project-osrm.org" target="_blank" rel="noopener">OSRM</a> (données OpenStreetMap).</li>'
+    + '<li>Itinéraires : calcul d’itinéraire de la Géoplateforme (IGN, BD TOPO). En secours, pour la voiture : serveur de démonstration <a href="https://project-osrm.org" target="_blank" rel="noopener">OSRM</a> (données OpenStreetMap). Voies à prendre : même serveur, qui reçoit des points du trajet, jamais le départ ni l’arrivée.</li>'
     + '<li>Cartes : ' + ATTR_OFM + ' ; Plan IGN et photographies aériennes © IGN.</li></ul>'
     + '<p><b style="color:var(--fg)">Vos données.</b> Vos recherches, positions et trajets partent vers ces services pour être calculés. Rien n’est envoyé à Itina. Vos accès, adresses enregistrées et récents restent sur ce téléphone. Aucun code d’accès ni numéro de téléphone n’est enregistré.</p>'
     + '<p><a href="../index.html">Itina Geo · Guinée</a></p></div>';
