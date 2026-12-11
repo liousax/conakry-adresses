@@ -11,6 +11,7 @@ L'édition française d'Itina Geo : la carte de navigation d'Itina, sur les donn
 - **Noms des rues** : les noms de la BD TOPO (« R DE VAUGIRARD ») sont remis en forme (« Rue de Vaugirard »).
 - **Dernier mètre** : entrées, bâtiments et escaliers, accès parking, endroits où s'arrêter, points de prise en charge et de remise. Ils s'affichent sur la carte à partir du zoom de la rue et à l'arrivée.
 - **Trafic en temps réel** : les bouchons en orange et en rouge, sur la carte et pendant le guidage (interrupteur dans le menu des fonds de carte). Source : TomTom (toutes les routes, mis à jour chaque minute, seulement les routes ralenties), avec une clé de page web dans `config.json`, limitée dans le tableau de bord TomTom au site et au produit « Traffic API » ; sans carte bancaire, TomTom bloque au-delà du quota gratuit, sans rien facturer. Secours quand TomTom refuse (quota atteint, clé refusée) : les vitesses de Bison Futé (données ouvertes de l'État) servies par la fonction « trafic » d'Itina Geo Connect, sur les routes nationales et autoroutes non concédées hors Île-de-France. Comme pour tout fond de carte, TomTom voit les zones de carte affichées ; aucune position ni donnée de la personne ne lui est envoyée.
+- **Voies à prendre** : pendant le guidage en voiture, sous le bandeau vert, les flèches des voies avant la prochaine manœuvre (à moins d'un kilomètre), en gras celles à suivre et estompées les autres, comme sur Waze. Source : les flèches au sol cartographiées dans OpenStreetMap, lues par le serveur de démonstration d'OSRM à partir de points du trajet (par tranches de 25 km, jamais le départ ni l'arrivée : les 150 premiers et derniers mètres ne sont pas envoyés). Là où OpenStreetMap n'a pas ces flèches, rien ne s'affiche.
 - **Thème « Auto »** : clair le jour, sombre la nuit, d'après la hauteur du soleil là où l'on est (et non le mode sombre du téléphone). « Jour » ou « Nuit » le fixent.
 - **Fonds de carte** : plan OpenFreeMap (données OpenStreetMap, jour et nuit), Plan IGN, photographies aériennes de l'IGN. Si OpenFreeMap ne répond pas, la carte s'ouvre quand même : le trajet se dessine et les autres fonds restent disponibles.
 
@@ -49,7 +50,8 @@ Ce qui part vers des services extérieurs : les recherches et les positions touc
 ## Limites de cette version
 
 - Le dernier mètre reste sur le téléphone : pas encore de partage entre chauffeurs.
-- Pas de trafic en temps réel, pas de radars, pas de limitations de vitesse.
+- Pas de radars, pas de limitations de vitesse.
+- Les voies à prendre passent par le serveur de démonstration d'OSRM, fait pour des essais : pour beaucoup d'utilisateurs, il faudra notre propre serveur OSRM (données OpenStreetMap) ou un service payant.
 - Les services de l'IGN ont des limites d'usage (50 requêtes par seconde pour le géocodage, 5 pour l'itinéraire, par adresse IP) : largement assez pour un téléphone, à revoir pour un serveur.
 
 ## Licences

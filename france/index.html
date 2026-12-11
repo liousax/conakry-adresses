@@ -242,6 +242,16 @@ details.etapes li span:last-child{color:var(--muted);white-space:nowrap;font-var
 .vit b{font:800 23px var(--font);font-variant-numeric:tabular-nums}.vit small{font:600 10px var(--font);color:var(--muted);margin-top:2px}
 .menu-fond hr{border:0;border-top:1px solid var(--line);margin:4px 8px}
 .menu-fond button:disabled{opacity:.55;cursor:default}
+/* voies à prendre, sous le bandeau : en gras celles à suivre, les autres estompées (comme Waze) */
+.g-voies{display:flex;align-items:center;justify-content:center;padding:6px 14px;border-radius:18px;background:#084f2e;color:#fff;box-shadow:var(--ombre)}
+[data-theme="dark"] .g-voies{background:#0a2a1b}
+.g-voies[hidden]{display:none}
+.g-voies span{display:flex}
+.g-voies svg{width:34px;height:45px;fill:none;stroke:#fff;stroke-width:3.4;stroke-linecap:round;stroke-linejoin:round}
+.g-voies .non svg{opacity:.3;stroke-width:2.6}
+.g-voies i{height:28px;border-left:2px dashed rgba(255,255,255,.35);margin:0 8px}
+.g-voies.serre svg{width:20px;height:28px}
+.g-voies.serre i{margin:0 3px}
 /* flèche de position pendant le guidage : rouge, bordée de blanc */
 :root{--fleche:#e0262b}:root[data-theme="dark"]{--fleche:#ff4b50}
 /* « Recentrer » au-dessus du nom de la rue, pour ne plus le cacher */
@@ -302,6 +312,7 @@ body.guidage .maplibregl-ctrl-bottom-right,body.guidage .maplibregl-ctrl-bottom-
 
 <div class="g-haut" id="gHaut" hidden>
   <button type="button" class="g-man" id="gMan" aria-label="Voir toutes les étapes"><span class="g-fl" id="gFl" aria-hidden="true"></span><span class="g-tx"><span class="g-d" id="gD"></span><span class="g-n" id="gN"></span></span></button>
+  <div class="g-voies" id="gVoies" role="img" hidden></div>
   <span class="g-puis" id="gPuis" hidden></span>
 </div>
 <div class="ici" id="ici" hidden aria-live="polite"></div>
