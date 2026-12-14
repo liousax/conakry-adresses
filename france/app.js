@@ -4,7 +4,10 @@
      en secours, pour la voiture, le serveur de démonstration OSRM.
    - Fonds de carte : OpenFreeMap (données OpenStreetMap), Plan IGN et photographies aériennes de l'IGN.
    - Dernier mètre : entrées, bâtiments, accès parking, endroits où s'arrêter, gardés sur ce téléphone.
-   Sécurité : aucune clé ni secret ; rien n'est envoyé à Itina ; les codes d'accès, numéros de téléphone et e-mails
+   - Signalements de la route (embouteillage, police, accident…), comme sur Waze : gardés sur ce téléphone et partagés par
+     Itina Geo Connect quand il accepte la France.
+   Sécurité : aucune clé ni secret ; rien n'est envoyé à Itina, sauf un signalement de la route (son type et l'endroit de
+   l'événement, sans nom, sans compte, sans identifiant du téléphone) ; les codes d'accès, numéros de téléphone et e-mails
    sont refusés dans le dernier mètre ; le code donné par un client pour une course reste en mémoire et s'efface à la fin ;
    tout texte venu d'un service ou de l'utilisateur est échappé avant d'être affiché. */
 (() => {
@@ -58,9 +61,9 @@ function copier(texte, message) {
 }
 
 /* ---------- réglages et mémoire de l'appareil ---------- */
-const CLE = { reg: 'igf-reglages', vue: 'igf-vue', enr: 'igf-enregistres', rec: 'igf-recents', acc: 'igf-acces', bv: 'igf-bienvenue' };
+const CLE = { reg: 'igf-reglages', vue: 'igf-vue', enr: 'igf-enregistres', rec: 'igf-recents', acc: 'igf-acces', bv: 'igf-bienvenue', sig: 'igf-signalements', sigm: 'igf-signalements-retires' };
 const REG = (() => {
-  const r = lire(CLE.reg, {}), d = { theme: 'auto', voix: true, mode: 'voiture', fond: 'plan', acces: true, trafic: true };
+  const r = lire(CLE.reg, {}), d = { theme: 'auto', voix: true, mode: 'voiture', fond: 'plan', acces: true, trafic: true, signaux: true };
   if (r && typeof r === 'object') {
     if (['auto', 'jour', 'nuit'].includes(r.theme)) d.theme = r.theme;
     if (typeof r.voix === 'boolean') d.voix = r.voix;
@@ -68,6 +71,7 @@ const REG = (() => {
     if (['plan', 'ign', 'photo'].includes(r.fond)) d.fond = r.fond;
     if (typeof r.acces === 'boolean') d.acces = r.acces;
     if (typeof r.trafic === 'boolean') d.trafic = r.trafic;
+    if (typeof r.signaux === 'boolean') d.signaux = r.signaux;
   }
   return d;
 })();
@@ -551,9 +555,9 @@ async function lireConfigTrafic() {
   } catch (e) { /* pas de clé : pas de TomTom */ }
   try {   // le serveur d'Itina Geo (même réglage que la gestion des lieux) porte le secours Bison Futé
     const r = await fetch('../data/connect.json', { cache: 'no-cache' });
-    if (r.ok) { const j = await r.json(); const b = j && typeof j.supabase === 'string' ? j.supabase.trim().replace(/\/+$/, '') : ''; if (/^https:\/\/[a-z0-9-]{3,40}\.supabase\.co$/.test(b)) TRAFIC.secours = b + '/functions/v1/trafic'; }
+    if (r.ok) { const j = await r.json(); const b = j && typeof j.supabase === 'string' ? j.supabase.trim().replace(/\/+$/, '') : ''; if (/^https:\/\/[a-z0-9-]{3,40}\.supabase\.co$/.test(b)) { TRAFIC.secours = b + '/functions/v1/trafic'; SIGNAL.serveur = b + '/functions/v1/lieux'; } }
   } catch (e) { /* pas de serveur : pas de secours */ }
-  TRAFIC.cfg = true; poserTrafic();
+  TRAFIC.cfg = true; poserTrafic(); chargerSignaux(true);
 }
 function poserTrafic() {
   if (TRAFIC.pose || !TRAFIC.cfg || !stylePret || !map.getLayer('route')) return;
@@ -654,12 +658,13 @@ quandStylePret(() => {
   map.addLayer({ id: 'route', type: 'line', source: 'route', layout: ROND, paint: { 'line-color': css('--route'), 'line-width': zl(11, 4, 16, 9, 18, 15) } });
   appliquerFond();
   majMarquesAcces();
+  dessinerSignaux(true);
   lienOuvert();
 });
 let vueT;
 map.on('moveend', () => { if (G.actif) return; clearTimeout(vueT); vueT = setTimeout(() => { const c = map.getCenter(); ecrire(CLE.vue, { lat: +c.lat.toFixed(5), lng: +c.lng.toFixed(5), z: +map.getZoom().toFixed(2) }); }, 500); });
 let accT;
-map.on('moveend', () => { clearTimeout(accT); accT = setTimeout(majMarquesAcces, 120); });
+map.on('moveend', () => { clearTimeout(accT); accT = setTimeout(() => { majMarquesAcces(); dessinerSignaux(); }, 120); });
 
 /* boutons de la carte */
 $('fabPlus').onclick = () => map.zoomIn({ duration: 250 });
@@ -1319,9 +1324,11 @@ function majVoies() {
 G.demarrer = function (route, dest, consigne, depart) {
   G.actif = true; G.route = route; G.dest = dest; G.consigne = consigne || ''; G.depart = depart || null;
   G.i = 0; G.s = 0; G.hors = 0; G.annonces = new Map(); G.suit = true; G.arrive = false; G.recalcul = false; G.dernierRecalcul = 0; G.voix = REG.voix; G.cap = map.getBearing(); G.pt = null; G.tDernier = 0;
+  G.alertes = []; G.sigDits = new Set();
   S.consigne = '';
+  fermerSignal();
   document.body.classList.add('guidage'); replierCredits();
-  ['gHaut', 'gBas'].forEach(id => { $(id).hidden = false; });
+  ['gHaut', 'gBas', 'gSignal'].forEach(id => { const e = $(id); if (e) e.hidden = false; });
   $('gVoix').setAttribute('aria-pressed', String(G.voix));
   $('gRecentrer').hidden = true; $('menuFond').hidden = true;
   dessinerRoutes([route], 0); retirerPin(); poserA(null);
@@ -1334,6 +1341,7 @@ G.demarrer = function (route, dest, consigne, depart) {
   $('gVoies').hidden = true; $('gVoies').dataset.s = ''; if (!Array.isArray(route.voies)) chargerVoies(route, 0);
   parler('C’est parti. ' + (m0 && m0.type !== 'arrive' ? 'Dans ' + distanceVoix(m0.d0) + ', ' + minuscule(texteMan(m0, true)) + '.' : 'Suivez l’itinéraire.'));
   if (m0) G.annonces.set(m0, { loin: true, moyen: m0.d0 < 600, pres: false });
+  majAlertes();
   demarrerSuivi();
   if (moi && !depart) G.position(moi);
   else { if (map.getPadding().top) map.setPadding(ZERO); map.fitBounds(route.bbox, { padding: { top: 140, bottom: 140, left: 40, right: 40 }, maxZoom: 17, duration: 700 }); }
@@ -1396,18 +1404,27 @@ G.position = function (p) {
   const m = k >= 0 ? r.mans[k] : null, d = m ? m.d0 - s : rest;
   majBandeau(k, d); majBas(s); majVoies();
   if (m) annoncer(m, d, p, r.mans[k + 1]);
+  majAlerte();
   const rue = rueActuelle(r, s);
   $('ici').hidden = !rue || G.hors > 0; $('ici').textContent = rue;
   const v = p.vit !== null ? Math.round(p.vit * 3.6) : null;
   $('vit').hidden = v === null || r.mode !== 'voiture'; if (v !== null) { $('vitN').textContent = v; }
   suivreCamera(p);
 };
+/* la flèche en bas de l'écran, comme sur Waze : aux trois quarts de la hauteur, juste au-dessus du nom de la rue et de la
+   barre du bas, pour voir le plus de route possible devant soi. Quand « Que voyez-vous ? » est ouvert, juste au-dessus. */
+function cadreGuidage() {
+  const H = innerHeight, h = $('gHaut').offsetHeight || 100, b = $('gBas').offsetHeight || 80;
+  const ouvert = SIGNAL.ouvert && !desktop();
+  const bas = Math.round(ouvert ? $('signal').offsetHeight + 10 : b + 16);          /* ce qui couvre le bas de la carte */
+  const y = Math.max(h + 70, Math.min(H * 0.75, H - bas - (ouvert ? 56 : 96)));       /* hauteur de la flèche à l'écran */
+  return { top: Math.max(0, Math.min(Math.round(2 * y - H + bas), H - bas - 40)), bottom: bas, left: 20, right: 20 };
+}
 function suivreCamera(p) {
   if (!G.suit) return;
   const pied = G.route.mode === 'pieton', v = p.vit || 0;
   const z = pied ? 18 : v > 25 ? 15.4 : v > 14 ? 16.2 : 17;
-  const h = $('gHaut').offsetHeight || 100, b = $('gBas').offsetHeight || 80;
-  map.easeTo({ center: G.pt || [p.lng, p.lat], bearing: G.cap, pitch: pied ? 30 : 50, zoom: z, padding: { top: h + Math.round(innerHeight * 0.22), bottom: b + 16, left: 20, right: 20 }, duration: 900, easing: t => t, essential: true });
+  map.easeTo({ center: G.pt || [p.lng, p.lat], bearing: G.cap, pitch: pied ? 30 : 50, zoom: z, padding: cadreGuidage(), duration: 900, easing: t => t, essential: true });
 }
 async function recalculer(p) {
   G.recalcul = true; G.dernierRecalcul = Date.now();
@@ -1416,7 +1433,7 @@ async function recalculer(p) {
     const routes = await calculer({ lat: p.lat, lng: p.lng }, G.dest, G.route.mode, null, true);
     if (!G.actif) return;
     G.route = routes[0]; G.i = 0; G.s = 0; G.hors = 0; G.annonces = new Map(); G.pt = null; G.tDernier = 0;
-    dessinerRoutes([G.route], 0);
+    dessinerRoutes([G.route], 0); majAlertes();
     $('gVoies').hidden = true; $('gVoies').dataset.s = '';
     if (Date.now() - voiesDerniere > 15000) chargerVoies(G.route, 0); else { G.route.voies = []; G.route.voiesFin = 0; }   // sinon, un peu plus tard
     parler('Nouvel itinéraire.');
@@ -1459,7 +1476,8 @@ function vueArrivee(p, c) {
 function quitterEcranGuidage() {
   G.actif = false; G.pt = null;
   document.body.classList.remove('guidage');
-  ['gHaut', 'gBas', 'gRecentrer', 'vit', 'ici', 'gVoies'].forEach(id => { $(id).hidden = true; });
+  ['gHaut', 'gBas', 'gRecentrer', 'vit', 'ici', 'gVoies', 'gSignal', 'gAlerte'].forEach(id => { const e = $(id); if (e) e.hidden = true; });
+  fermerSignal();
   libererEcran(); dessinerMoi();
 }
 G.arreter = function () {
@@ -1500,6 +1518,225 @@ document.addEventListener('visibilitychange', auRetour);
 window.addEventListener('pageshow', auRetour);
 window.addEventListener('focus', auRetour);
 
+/* ---------- signalements : ce que les conducteurs voient sur la route, comme sur Waze ----------
+   Le bouton triangle (pendant le guidage, et sur la carte) ouvre « Que voyez-vous ? ». Un signalement est gardé sur ce
+   téléphone, montré sur la carte et annoncé pendant un guidage quand il est sur le trajet. Il est partagé avec les autres
+   conducteurs par Itina Geo Connect (la fonction « lieux », comme en Guinée) dès qu'elle accepte la France : seuls le type
+   et l'endroit de l'événement partent, jamais le nom, la position de la personne ou un identifiant du téléphone.
+   Durée de vie, la même que sur le serveur : police 2 h, embouteillage 3 h, accident 6 h, danger et route inondée 24 h,
+   route fermée 3 jours, travaux 7 jours ; chaque « Toujours là » la prolonge. */
+const SIGS = {
+  bouchon: { nom: 'Embouteillage', court: 'Bouchon', voix: 'Embouteillage signalé', c: '#f97316', ttl: 3, ic: '<path d="M6 17V12l1.5-4h9l1.5 4v5M6 17h12M6 17v2M18 17v2M8.5 14h.01M15.5 14h.01M3 9h2M19 9h2"/>' },
+  police: { nom: 'Contrôle de police', court: 'Police', voix: 'Contrôle de police signalé', c: '#2563eb', ttl: 2, ic: '<path d="M12 3 4 6v5c0 5 3.5 8.5 8 10 4.5-1.5 8-5 8-10V6z"/><path d="M9 12l2 2 4-4"/>' },
+  accident: { nom: 'Accident', court: 'Accident', voix: 'Accident signalé', c: '#e5383b', ttl: 6, ic: '<path d="M5 17V12l1.5-4h7M5 17h9M5 17v2M17 4l1 3 3 .5-2 2 .5 3-2.5-1.5L14.5 12l.5-3-2-2 3-.5z"/>' },
+  danger: { nom: 'Danger sur la route', court: 'Danger', voix: 'Danger signalé', c: '#ca8a04', ttl: 24, ic: '<path d="M12 3 22 20H2z"/><path d="M12 10v4M12 17v.5"/>' },
+  coupee: { nom: 'Route fermée', court: 'Route fermée', voix: 'Route fermée signalée', c: '#b91c1c', ttl: 72, ic: '<circle cx="12" cy="12" r="9"/><path d="M7 12h10"/>' },
+  travaux: { nom: 'Travaux', court: 'Travaux', voix: 'Travaux signalés', c: '#f59e0b', ttl: 168, ic: '<path d="M10 4h4l4 16H6z"/><path d="M8.5 10h7M7.5 15h9M4 20h16"/>' },
+  inondation: { nom: 'Route inondée', court: 'Inondation', voix: 'Route inondée signalée', c: '#0891b2', ttl: 24, ic: '<path d="M3 15c2 0 2-1.5 4.5-1.5S9.5 15 12 15s2.5-1.5 4.5-1.5S19 15 21 15M3 19c2 0 2-1.5 4.5-1.5S9.5 19 12 19s2.5-1.5 4.5-1.5S19 19 21 19M12 3s4 4.5 4 7a4 4 0 0 1-8 0c0-2.5 4-7 4-7z"/>' }
+};
+const estSig = t => typeof t === 'string' && Object.prototype.hasOwnProperty.call(SIGS, t);
+const SID = /^S-[a-z2-9]{10}$/;
+/* France métropolitaine, Corse et leurs abords, en carrés d'un degré : « fr- » et deux lettres (Paris : « fr-hi »).
+   Ailleurs, pas de carré : le signalement reste sur ce téléphone */
+const zoneFr = (lat, lng) => lat >= 41 && lat < 52 && lng >= -6 && lng < 10 ? 'fr-' + String.fromCharCode(97 + Math.floor(lat) - 41) + String.fromCharCode(97 + Math.floor(lng) + 6) : '';
+/* partage : null tant qu'on ne sait pas, true quand le serveur a répondu pour la France, false quand il la refuse encore */
+const SIGNAL = { serveur: '', partage: null, ouvert: false, pos: null, fermeT: 0, enCours: false, pause: 0, zones: '', cle: '', masq: {} };
+/* un signalement relu de la mémoire du téléphone ou reçu du serveur : tout est revérifié */
+function sigValide(x) {
+  if (!x || typeof x !== 'object' || !estSig(x.type) || !okLatLng(+x.lat, +x.lng)) return null;
+  const n = Date.now(), t = fini(+x.t) && +x.t > 0 ? Math.min(+x.t, n) : n, vu = fini(+x.vu) ? Math.min(Math.max(+x.vu, t), n) : t;
+  const sid = typeof x.sid === 'string' && SID.test(x.sid) ? x.sid : '';
+  const id = typeof x.id === 'string' && /^[A-Za-z0-9-]{3,40}$/.test(x.id) ? x.id : 's' + n.toString(36) + Math.random().toString(36).slice(2, 8);
+  return { id, sid, type: x.type, lat: +(+x.lat).toFixed(6), lng: +(+x.lng).toFixed(6), t, vu, par: x.par === 'moi' ? 'moi' : 'autre', z: zoneFr(+x.lat, +x.lng), attente: x.attente === true && !sid, local: x.local === true };
+}
+let SIG = (() => { const l = lire(CLE.sig, []); return Array.isArray(l) ? l.slice(0, 800).map(sigValide).filter(Boolean) : []; })();
+(() => { const m = lire(CLE.sigm, {}), n = Date.now(); if (m && typeof m === 'object') for (const [k, v] of Object.entries(m).slice(0, 500)) if (SID.test(k) && fini(v) && n - v < 7 * 86400000) SIGNAL.masq[k] = v; })();
+const finSig = s => s.vu + SIGS[s.type].ttl * 3600000;
+const actifs = () => { const n = Date.now(); return SIG.filter(s => finSig(s) > n); };
+function garderSig() { SIG = actifs().slice(-600); ecrire(CLE.sig, SIG); }
+const ilya = t => { const m = Math.max(0, Math.round((Date.now() - t) / 60000)); return m < 1 ? 'à l’instant' : m < 60 ? 'il y a ' + m + ' min' : 'il y a ' + Math.floor(m / 60) + ' h' + (m % 60 ? ' ' + String(m % 60).padStart(2, '0') : ''); };
+const svgSig = k => '<svg viewBox="0 0 24 24" aria-hidden="true">' + SIGS[k].ic + '</svg>';
+
+/* les repères sur la carte : seulement ceux de la zone affichée, redessinés quand la liste change */
+let marquesSig = [];
+function dessinerSignaux(force) {
+  if (!map) return;
+  let l = [];
+  if (REG.signaux && map.getZoom() >= 9) {
+    const b = map.getBounds(), ou = (b.getEast() - b.getWest()) * 0.3, ns = (b.getNorth() - b.getSouth()) * 0.3;
+    l = actifs().filter(a => a.lng > b.getWest() - ou && a.lng < b.getEast() + ou && a.lat > b.getSouth() - ns && a.lat < b.getNorth() + ns).slice(-150);
+  }
+  const cle = l.map(x => x.id + ':' + x.type).join('|');
+  if (!force && cle === SIGNAL.cle) return;
+  SIGNAL.cle = cle;
+  marquesSig.forEach(m => m.remove()); marquesSig = [];
+  for (const x of l) {
+    const el = document.createElement('button'); el.type = 'button'; el.className = 'mk-acc mk-sig';
+    el.style.background = SIGS[x.type].c; el.setAttribute('aria-label', 'Signalement : ' + SIGS[x.type].nom);
+    el.innerHTML = svgSig(x.type);
+    el.addEventListener('click', e => { e.stopPropagation(); ficheSignal(x.id); });
+    marquesSig.push(new maplibregl.Marker({ element: el }).setLngLat([x.lng, x.lat]).addTo(map));
+  }
+}
+/* un repère touché : « Toujours là ? » */
+function ficheSignal(id) {
+  const x = SIG.find(y => y.id === id); if (!x) return;
+  $('mTitre').textContent = SIGS[x.type].nom;
+  $('mTexte').textContent = 'Signalé ' + ilya(x.t) + (x.vu - x.t > 60000 ? ', confirmé ' + ilya(x.vu) : '') + (x.par === 'moi' ? ', par vous' : ', par un conducteur') + '. '
+    + (x.sid ? 'Votre réponse aide tous les conducteurs.' : 'Il est gardé sur ce téléphone.');
+  $('mActions').innerHTML = '<button type="button" class="bt vert" id="sgOui">Toujours là</button><button type="button" class="bt" id="sgNon">Plus là</button><button type="button" class="bt" id="mNon">Fermer</button>';
+  $('modal').hidden = false;
+  on('mNon', () => { $('modal').hidden = true; });
+  on('sgOui', () => { $('modal').hidden = true; avisSignal(x.id, true); toast('Merci ! Signalement confirmé.'); });
+  on('sgNon', () => { $('modal').hidden = true; avisSignal(x.id, false); toast('Merci ! Signalement retiré.'); });
+}
+
+/* la fenêtre « Que voyez-vous ? » : l'endroit est celui où l'on était en touchant le bouton (on roule pendant qu'on choisit) */
+function ouvrirSignal() {
+  if (!$('signal') || !$('sgGrille') || !$('sgTexte')) return;   /* page plus ancienne que ce script, encore en mémoire du navigateur */
+  menuFond(false);
+  const frais = !!moi && Date.now() - moi.t < 120000;
+  SIGNAL.pos = G.actif && G.pt ? { lat: G.pt[1], lng: G.pt[0] } : frais ? { lat: moi.lat, lng: moi.lng } : null;
+  if (G.actif && !SIGNAL.pos) { toast('Position GPS inconnue pour l’instant : réessayez dans un instant.'); return; }
+  $('sgGrille').innerHTML = Object.keys(SIGS).map(k => '<button type="button" class="sg-b" data-sig="' + k + '"><span class="sg-r" style="background:' + SIGS[k].c + '">' + svgSig(k) + '</span>' + esc(SIGS[k].court) + '</button>').join('');
+  $('sgTexte').textContent = (SIGNAL.pos ? 'À votre position. ' : 'Choisissez, puis touchez la carte à l’endroit de l’événement. ')
+    + (SIGNAL.partage === true ? 'Partagé avec les autres conducteurs : seuls le type et l’endroit partent.' : 'Gardé sur ce téléphone : le partage entre conducteurs n’est pas encore en ligne.');
+  $('sgGrille').querySelectorAll('[data-sig]').forEach(b => { b.onclick = () => choisirSignal(b.dataset.sig); });
+  $('signal').hidden = false; SIGNAL.ouvert = true;
+  clearTimeout(SIGNAL.fermeT);
+  if (G.actif) { SIGNAL.fermeT = setTimeout(fermerSignal, 15000); if (moi) suivreCamera(moi); }   /* en roulant : elle se referme seule */
+}
+function fermerSignal() {
+  clearTimeout(SIGNAL.fermeT);
+  if (!SIGNAL.ouvert) return;
+  $('signal').hidden = true; SIGNAL.ouvert = false;
+  if (G.actif && moi) suivreCamera(moi);
+}
+function choisirSignal(type) {
+  const pos = SIGNAL.pos;
+  fermerSignal();
+  if (!estSig(type)) return;
+  if (pos) { ajouterSignal(type, pos); return; }
+  S.retourPick = null;
+  choisirSurCarte('Touchez la carte à l’endroit : ' + SIGS[type].nom.toLowerCase(), p => ajouterSignal(type, p));
+}
+function ajouterSignal(type, p) {
+  if (!estSig(type) || !p || !okLatLng(+p.lat, +p.lng)) return;
+  const n = Date.now(), lat = +(+p.lat).toFixed(6), lng = +(+p.lng).toFixed(6);
+  /* le même type à moins de 60 m, encore actif : c'est une confirmation, pas un doublon */
+  const meme = actifs().find(x => x.type === type && dist(x, { lat, lng }) < 60);
+  if (meme) { avisSignal(meme.id, true); toast('Merci ! Signalement confirmé.'); return; }
+  const x = { id: 'm' + n.toString(36) + Math.random().toString(36).slice(2, 8), sid: '', type, lat, lng, t: n, vu: n, par: 'moi', z: zoneFr(lat, lng), attente: false, local: false };
+  SIG.push(x); garderSig(); dessinerSignaux(true); majAlertes();
+  toast('Merci ! ' + SIGS[type].voix + '.');
+  if (SIGNAL.serveur && x.z) envoyerSignal(x);
+}
+
+/* partage : seuls le carré, le type et l'endroit de l'événement partent */
+async function posterSignal(chemin, corps) {
+  const ctl = new AbortController(), t = setTimeout(() => ctl.abort(), 10000);
+  try {
+    const r = await fetch(SIGNAL.serveur + chemin, { method: 'POST', headers: { 'content-type': 'application/json', accept: 'application/json' }, body: JSON.stringify(corps), signal: ctl.signal, credentials: 'omit', referrerPolicy: 'strict-origin-when-cross-origin' });
+    let j = null; try { j = await r.json(); } catch (e) { /* réponse sans JSON */ }
+    return { st: r.status, j };
+  } finally { clearTimeout(t); }
+}
+async function envoyerSignal(x, silencieux) {
+  const ici = () => SIG.find(y => y.id === x.id);
+  try {
+    const { st, j } = await posterSignal('/v1/signalement', { ville: x.z, type: x.type, lat: x.lat, lng: x.lng });
+    const y = ici(); if (!y) return;
+    if ((st === 200 || st === 201) && j && typeof j.id === 'string' && SID.test(j.id)) {
+      SIG = SIG.filter(z => z === y || z.sid !== j.id);      /* un autre l'avait déjà signalé : un seul repère */
+      y.sid = j.id; y.attente = false; SIGNAL.partage = true;
+    } else if (st >= 400 && st < 500 && st !== 408 && st !== 429) {
+      y.attente = false; y.local = true;                     /* refusé : il reste sur ce téléphone, sans nouvel essai */
+      if (st === 400 && j && j.erreur && j.erreur.code === 'VILLE_INCONNUE') SIGNAL.partage = false;   /* le serveur n'accepte pas encore la France */
+    } else y.attente = true;                                 /* serveur occupé ou pas encore prêt : nouvel essai plus tard */
+  } catch (e) { const y = ici(); if (y) y.attente = true; }  /* pas de réseau : nouvel essai plus tard */
+  garderSig(); if (!silencieux) dessinerSignaux(true);
+}
+/* ceux des autres conducteurs, autour de soi */
+async function chargerSignaux(force) {
+  const n = Date.now();
+  if (!SIGNAL.serveur || !REG.signaux || SIGNAL.enCours || !map || document.visibilityState !== 'visible') return;
+  const c = moi && n - moi.t < 600000 ? moi : map.getCenter();
+  /* les carrés à moins de 20 km : un à quatre */
+  const zs = [...new Set([[-0.18, -0.27], [-0.18, 0.27], [0.18, -0.27], [0.18, 0.27]].map(([a, b]) => zoneFr(c.lat + a, c.lng + b)).filter(Boolean))];
+  if (!zs.length) return;
+  const cle = zs.join(',');
+  if (!force && n < SIGNAL.pause && (cle === SIGNAL.zones || SIGNAL.partage === false)) return;
+  SIGNAL.enCours = true; SIGNAL.zones = cle;
+  let ok = 0;
+  try {
+    /* ceux faits sans réseau repartent ; au premier qui ne passe pas, on s'arrête là jusqu'à la prochaine lecture */
+    for (const x of SIG.filter(y => y.par === 'moi' && y.attente && !y.sid && !y.local && y.z)) { await envoyerSignal(x, true); if (x.attente) break; }
+    for (const z of zs) {
+      let j;
+      try { j = await fetchJSON(SIGNAL.serveur + '/v1/signalements?ville=' + encodeURIComponent(z), null, 8000); }
+      catch (e) { if (e && e.status === 400) { SIGNAL.partage = false; break; } continue; }
+      const L = j && Array.isArray(j.signalements) ? j.signalements : null; if (!L) continue;
+      ok++; SIGNAL.partage = true;
+      const vus = new Set(), m = Date.now();
+      for (const r of L.slice(0, 2000)) {
+        if (!r || typeof r.id !== 'string' || !SID.test(r.id) || !estSig(r.type) || !okLatLng(+r.lat, +r.lng) || zoneFr(+r.lat, +r.lng) !== z) continue;
+        vus.add(r.id); if (SIGNAL.masq[r.id]) continue;
+        const t = Math.min(fini(+r.t) && +r.t > 0 ? +r.t : m, m), vu = Math.min(Math.max(fini(+r.vu) ? +r.vu : t, t), m), x = SIG.find(y => y.sid === r.id);
+        if (x) { if (vu > x.vu) x.vu = vu; }
+        else SIG.push({ id: 'p' + r.id, sid: r.id, type: r.type, lat: +(+r.lat).toFixed(6), lng: +(+r.lng).toFixed(6), t, vu, par: 'autre', z, attente: false, local: false });
+      }
+      /* absent de la liste du serveur : fini, ou retiré pour tous. Sauf le mien, envoyé ou confirmé il y a moins de 2 minutes :
+         la liste reçue peut dater d'avant (le serveur et le navigateur la gardent 20 secondes) */
+      SIG = SIG.filter(y => !(y.sid && y.z === z && !vus.has(y.sid) && !(y.par === 'moi' && m - y.vu < 120000)));
+    }
+  } finally {
+    SIGNAL.enCours = false;
+    /* prochaine lecture : dans 3 minutes ; 10 si le serveur n'a pas répondu ; 30 s'il n'accepte pas encore la France */
+    SIGNAL.pause = Date.now() + (ok ? 170000 : SIGNAL.partage === false ? 1800000 : 600000);
+  }
+  garderSig(); dessinerSignaux(true); majAlertes();
+}
+/* « Toujours là ? » : la réponse met à jour ce téléphone et, s'il est partagé, le signalement de tous */
+function avisSignal(id, encore) {
+  const x = SIG.find(y => y.id === id); if (!x) return;
+  if (encore) x.vu = Date.now();
+  else { SIG = SIG.filter(y => y !== x); if (x.sid) { SIGNAL.masq[x.sid] = Date.now(); ecrire(CLE.sigm, SIGNAL.masq); } }
+  garderSig(); dessinerSignaux(true); majAlertes();
+  if (x.sid && x.z && SIGNAL.serveur) posterSignal('/v1/signalement/avis', { id: x.sid, ville: x.z, encore: !!encore }).catch(() => {});
+}
+
+/* pendant le guidage : les signalements posés sur le trajet (à 45 m au plus de la ligne), annoncés quand on approche */
+function majAlertes() {
+  G.alertes = [];
+  if (G.actif && G.route && REG.signaux) {
+    for (const x of actifs()) {
+      const pr = projeter(G.route, { lat: x.lat, lng: x.lng, vit: null, cap: null }, 0);
+      if (pr.d <= 45) G.alertes.push({ id: x.id, type: x.type, s: pr.s });
+    }
+    G.alertes.sort((a, b) => a.s - b.s);
+  }
+  majAlerte();
+}
+const voixLibre = () => { try { return !speechSynthesis.speaking && !speechSynthesis.pending; } catch (e) { return true; } };
+function majAlerte() {
+  const el = $('gAlerte'); if (!el) return;
+  const a = G.actif && !G.arrive && !G.hors && Array.isArray(G.alertes) ? G.alertes.find(x => x.s > G.s + 15) : null;
+  const d = a ? a.s - G.s : Infinity;
+  if (!a || d > 1000) { el.hidden = true; el.dataset.id = ''; return; }
+  const T = SIGS[a.type];
+  if (el.dataset.id !== a.id) { el.innerHTML = '<span class="sg-r" style="background:' + T.c + '">' + svgSig(a.type) + '</span><span id="gAlerteT"></span>'; el.dataset.id = a.id; }
+  $('gAlerteT').textContent = T.court + ' · ' + fmtD(d);
+  el.setAttribute('aria-label', T.nom + ' dans ' + fmtD(d));
+  el.hidden = false;
+  /* la voix, une fois, à moins de 700 m, sans couper une consigne de direction en cours */
+  if (!G.sigDits.has(a.id) && d <= 700 && d > 60 && voixLibre()) { G.sigDits.add(a.id); parler(T.voix + ' dans ' + distanceVoix(d) + '.'); }
+}
+on('gSignal', ouvrirSignal); on('fabSignal', ouvrirSignal); on('sgFermer', fermerSignal);
+on('gAlerte', () => { const id = $('gAlerte').dataset.id; if (id) ficheSignal(id); });
+/* chaque minute : les signalements trop vieux s'effacent, ceux des autres sont relus (toutes les 3 minutes au plus) */
+setInterval(() => { if (document.visibilityState !== 'visible') return; dessinerSignaux(); if (G.actif) majAlertes(); chargerSignaux(false); }, 60000);
+document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'visible') chargerSignaux(false); });
+
 /* ---------- paramètres ---------- */
 function ouvrirParam() { rendreParam(); $('param').hidden = false; }
 function rendreParam() {
@@ -1514,6 +1751,7 @@ function rendreParam() {
     + '<div class="reglage"><div class="r-ligne">Fond de carte</div>' + seg('sFond', REG.fond, [['plan', 'Plan'], ['ign', 'Plan IGN'], ['photo', 'Photo']]) + '</div>'
     + '<div class="reglage"><div class="r-ligne"><span>Thème<small>Auto : clair le jour, sombre la nuit</small></span></div>' + seg('sTheme', REG.theme, [['auto', 'Auto'], ['jour', 'Jour'], ['nuit', 'Nuit']]) + '</div>'
     + '<div class="reglage"><div class="r-ligne"><span>Montrer le dernier mètre<small>Les accès enregistrés, à partir du zoom de la rue</small></span>' + inter('sAcc', REG.acces) + '</div></div>'
+    + '<div class="reglage"><div class="r-ligne"><span>Signalements de la route<small>Embouteillage, police, accident… : sur la carte et annoncés pendant le guidage</small></span>' + inter('sSig', REG.signaux) + '</div></div>'
     + '<h3>Adresses enregistrées</h3><div class="reglage">' + enr('domicile', 'Domicile') + enr('travail', 'Travail') + '<div class="r-ligne"><span>Favoris<small>' + e.favoris.length + ' adresse' + (e.favoris.length > 1 ? 's' : '') + '</small></span></div></div>'
     + '<h3>Mes données</h3><div class="reglage">'
     + '<div class="r-ligne"><span>Mes accès<small>' + n + ' enregistré' + (n > 1 ? 's' : '') + ' sur ce téléphone</small></span></div>'
@@ -1526,7 +1764,7 @@ function rendreParam() {
     + '<ul><li>Adresses : <a href="https://adresse.data.gouv.fr" target="_blank" rel="noopener">Base Adresse Nationale</a>, par le service de géocodage de la Géoplateforme (IGN), licence ouverte Etalab.</li>'
     + '<li>Itinéraires : calcul d’itinéraire de la Géoplateforme (IGN, BD TOPO). En secours, pour la voiture : serveur de démonstration <a href="https://project-osrm.org" target="_blank" rel="noopener">OSRM</a> (données OpenStreetMap). Voies à prendre : même serveur, qui reçoit des points du trajet, jamais le départ ni l’arrivée.</li>'
     + '<li>Cartes : ' + ATTR_OFM + ' ; Plan IGN et photographies aériennes © IGN.</li></ul>'
-    + '<p><b style="color:var(--fg)">Vos données.</b> Vos recherches, positions et trajets partent vers ces services pour être calculés. Rien n’est envoyé à Itina. Vos accès, adresses enregistrées et récents restent sur ce téléphone. Aucun code d’accès ni numéro de téléphone n’est enregistré.</p>'
+    + '<p><b style="color:var(--fg)">Vos données.</b> Vos recherches, positions et trajets partent vers ces services pour être calculés. Rien n’est envoyé à Itina, sauf vos signalements de la route : le type et l’endroit de l’événement, sans nom, sans compte et sans identifiant du téléphone, pour que les autres conducteurs les voient. Vos accès, adresses enregistrées et récents restent sur ce téléphone. Aucun code d’accès ni numéro de téléphone n’est enregistré.</p>'
     + '<p><a href="../index.html">Itina Geo · Guinée</a></p></div>';
   const segs = (id, f) => $(id).querySelectorAll('button').forEach(b => { b.onclick = () => { f(b.dataset.v); rendreParam(); }; });
   segs('sMode', v => { REG.mode = v; S.mode = null; sauverReg(); });
@@ -1534,6 +1772,7 @@ function rendreParam() {
   segs('sTheme', v => { REG.theme = v; sauverReg(); nuitPeinte = nuitActive(); appliquerTheme(); appliquerPalette(); });
   on('sVoix', () => { REG.voix = !REG.voix; sauverReg(); rendreParam(); });
   on('sAcc', () => { REG.acces = !REG.acces; sauverReg(); majMarquesAcces(); rendreParam(); });
+  on('sSig', () => { REG.signaux = !REG.signaux; sauverReg(); dessinerSignaux(true); majAlertes(); if (REG.signaux) chargerSignaux(true); rendreParam(); });
   $('pCorps').querySelectorAll('[data-chg]').forEach(b => { b.onclick = () => { $('param').hidden = true; ouvrirRecherche(b.dataset.chg); }; });
   $('pCorps').querySelectorAll('[data-ret]').forEach(b => { b.onclick = () => { const e2 = enregistres(); e2[b.dataset.ret] = null; sauverEnr(e2); rendreParam(); if (S.vue === 'accueil') vueAccueil(); }; });
   on('dExp', () => copier(JSON.stringify({ format: 'itina-geo-france-acces', version: 1, acces: accesTous() }), 'Accès copiés : collez-les dans Itina Geo France sur l’autre téléphone (Paramètres › Importer).'));
@@ -1548,8 +1787,9 @@ function rendreParam() {
     $('dImp').value = ''; majMarquesAcces(); rendreParam();
     toast(ajout + ' accès importé' + (ajout > 1 ? 's' : '') + (refus ? ' · ' + refus + ' refusé' + (refus > 1 ? 's' : '') + ' (invalides, ou avec un code ou un numéro)' : ''), 5000);
   });
-  on('dSup', () => confirmer('Tout effacer ?', 'Vos accès, adresses enregistrées, récents et réglages seront effacés de ce téléphone.', 'Tout effacer', () => {
+  on('dSup', () => confirmer('Tout effacer ?', 'Vos accès, adresses enregistrées, récents, signalements et réglages seront effacés de ce téléphone.', 'Tout effacer', () => {
     Object.values(CLE).forEach(k => { try { localStorage.removeItem(k); } catch (e) { /* rien */ } });
+    SIG = []; SIGNAL.masq = {}; dessinerSignaux(true);
     toast('Tout est effacé'); majMarquesAcces(); rendreParam(); vueAccueil();
   }));
 }
@@ -1560,6 +1800,7 @@ $('pRetour').onclick = () => { $('param').hidden = true; if (S.vue === 'accueil'
 document.addEventListener('keydown', e => {
   if (e.key !== 'Escape') return;
   if (!$('modal').hidden) $('modal').hidden = true;
+  else if (SIGNAL.ouvert) fermerSignal();
   else if (!$('recherche').hidden) fermerRecherche();
   else if (!$('pAcces').hidden) $('pAcces').hidden = true;
   else if (!$('param').hidden) $('param').hidden = true;
