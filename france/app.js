@@ -124,7 +124,8 @@ const I = {
   bouclier: '<path d="M12 3 4 6v6c0 4.5 3.4 8.2 8 9 4.6-.8 8-4.5 8-9V6z"/><path d="m9 12 2 2 4-4"/>',
   porte: '<path d="M6 21V4h10v17M16 4h2v17H4"/><circle cx="13" cy="13" r="1" fill="currentColor"/>',
   liste: '<path d="M9 6h11M9 12h11M9 18h11M4 6h.01M4 12h.01M4 18h.01"/>',
-  oeil: '<path d="M2 12s3.6-7 10-7 10 7 10 7-3.6 7-10 7S2 12 2 12z"/><circle cx="12" cy="12" r="3"/>'
+  oeil: '<path d="M2 12s3.6-7 10-7 10 7 10 7-3.6 7-10 7S2 12 2 12z"/><circle cx="12" cy="12" r="3"/>',
+  partage: '<path d="M12 15V3M8 7l4-4 4 4M5 12v7a1 1 0 0 0 1 1h12a1 1 0 0 0 1-1v-7"/>'
 };
 const ic = (n, c) => '<svg class="' + (c || 'ic') + '" viewBox="0 0 24 24" aria-hidden="true">' + (I[n] || '') + '</svg>';
 /* flèches des manœuvres (on roule à droite) */
@@ -931,7 +932,7 @@ async function vueItineraire() {
 }
 
 /* ---------- la recherche ---------- */
-const BUTS = { destination: 'Adresse, lieu, gare, commune…', depart: 'Point de départ', domicile: 'Adresse du domicile', travail: 'Adresse du travail' };
+const BUTS = { destination: 'Adresse, lieu, gare, commune…', depart: 'Point de départ', domicile: 'Adresse du domicile', travail: 'Adresse du travail', arret: 'Adresse ou lieu de l’arrêt' };
 let rechT = null, rechCtl = null, resultats = [];
 function ouvrirRecherche(but) {
   S.but = but || 'destination';
@@ -943,9 +944,9 @@ const ligneLieu = (l, i, cls, icone) => '<li><button type="button" class="ligne"
 function rechercheVide() {
   const e = enregistres(), r = recents();
   resultats = [];
-  let h = '<ul class="liste">' + '<li><button type="button" class="ligne" data-moi="1"><span class="pastille e-gps">' + ic('gps') + '</span><span class="tx"><b>Ma position</b><small>' + (S.but === 'depart' ? 'Partir d’ici' : 'Le GPS du téléphone') + '</small></span></button></li></ul>';
+  let h = S.but === 'arret' ? '' : '<ul class="liste">' + '<li><button type="button" class="ligne" data-moi="1"><span class="pastille e-gps">' + ic('gps') + '</span><span class="tx"><b>Ma position</b><small>' + (S.but === 'depart' ? 'Partir d’ici' : 'Le GPS du téléphone') + '</small></span></button></li></ul>';
   const enr = [];
-  if (S.but === 'destination' || S.but === 'depart') {
+  if (S.but === 'destination' || S.but === 'depart' || S.but === 'arret') {
     if (e.domicile) enr.push([e.domicile, 'e-maison', 'maison']);
     if (e.travail) enr.push([e.travail, 'e-travail', 'travail']);
     e.favoris.forEach(f => enr.push([f, 'e-poi', 'etoile']));
@@ -1017,6 +1018,7 @@ function choisir(l) {
   }
   if (S.but === 'depart') { S.depart = lieu; vueItineraire(); return; }
   if (l.source !== 'coord') ajouterRecent(lieu);
+  if (S.but === 'arret') { ajouterArret(lieu); return; }
   vueAdresse(lieu);
 }
 
@@ -1184,7 +1186,7 @@ function parler(t) {
 /* ---------- le guidage, comme Waze et Coyote ----------
    La position GPS est projetée sur le trajet ; on en tire la prochaine manœuvre, le temps restant et l'heure d'arrivée.
    Annonces : loin (selon la vitesse), à mi-distance, puis juste avant. Hors du trajet plusieurs fois de suite : nouveau calcul. */
-const G = { actif: false, voix: true, route: null, dest: null, consigne: '', i: 0, s: 0, hors: 0, annonces: new Map(), suit: true, arrive: false, recalcul: false, dernierRecalcul: 0, wake: null, cap: 0, pt: null, tDernier: 0, retour: 0 };
+const G = { actif: false, voix: true, route: null, dest: null, finale: null, consigne: '', i: 0, s: 0, hors: 0, annonces: new Map(), suit: true, arrive: false, recalcul: false, dernierRecalcul: 0, wake: null, cap: 0, pt: null, tDernier: 0, retour: 0 };
 function projeter(r, p, i0) {
   const kx = 111320 * Math.cos(p.lat * RAD), ky = 110574, n = r.coords.length;
   const capRef = p.vit !== null && p.vit > 2 ? (p.cap !== null ? p.cap : p.capCalc) : null;
@@ -1361,6 +1363,7 @@ function majBas(s) {
   const r = G.route, rest = Math.max(0, r.long - s), t = resteTemps(r, s);
   $('gEta').textContent = heure(new Date(Date.now() + t * 1000));
   $('gRest').textContent = fmtT(t) + ' · ' + fmtD(rest * (r.total / Math.max(1, r.long)));
+  if (TRAJET.ouvert) majTrajet();
 }
 function annoncer(m, d, p, suivante) {
   const voiture = G.route.mode === 'voiture', v = (p.vit || 0) * 3.6;
@@ -1368,7 +1371,7 @@ function annoncer(m, d, p, suivante) {
   const st = G.annonces.get(m) || { loin: false, moyen: false, pres: false };
   const puis = suivante && suivante.d0 - m.d0 < (voiture ? 120 : 30) && m.type !== 'arrive' ? ', puis ' + minuscule(texteMan(suivante, true)) : '';
   if (m.type === 'arrive') {
-    if (!st.moyen && d <= (voiture ? 300 : 80) && d > (voiture ? 60 : 20)) { st.moyen = st.loin = true; parler('Dans ' + distanceVoix(d) + ', vous arriverez à destination.'); }
+    if (!st.moyen && d <= (voiture ? 300 : 80) && d > (voiture ? 60 : 20)) { st.moyen = st.loin = true; parler('Dans ' + distanceVoix(d) + ', vous arriverez à ' + (G.finale ? 'l’arrêt' : 'destination') + '.'); }
   } else if (!st.pres && d <= seuils[2]) { st.pres = st.moyen = st.loin = true; parler(texteMan(m, true) + puis + '.'); }
   else if (!st.moyen && d <= seuils[1] && d > seuils[2] * 1.5) { st.moyen = st.loin = true; parler('Dans ' + distanceVoix(d) + ', ' + minuscule(texteMan(m, true)) + '.'); }
   else if (seuils[0] && !st.loin && d <= seuils[0] && d > seuils[1] * 1.6) { st.loin = true; parler('Dans ' + distanceVoix(d) + ', ' + minuscule(texteMan(m, true)) + '.'); }
@@ -1412,11 +1415,12 @@ G.position = function (p) {
   suivreCamera(p);
 };
 /* la flèche en bas de l'écran, comme sur Waze : aux trois quarts de la hauteur, juste au-dessus du nom de la rue et de la
-   barre du bas, pour voir le plus de route possible devant soi. Quand « Que voyez-vous ? » est ouvert, juste au-dessus. */
+   barre du bas, pour voir le plus de route possible devant soi. Quand « Que voyez-vous ? » ou « Votre trajet » est ouvert,
+   juste au-dessus. */
 function cadreGuidage() {
   const H = innerHeight, h = $('gHaut').offsetHeight || 100, b = $('gBas').offsetHeight || 80;
-  const ouvert = SIGNAL.ouvert && !desktop();
-  const bas = Math.round(ouvert ? $('signal').offsetHeight + 10 : b + 16);          /* ce qui couvre le bas de la carte */
+  const fen = SIGNAL.ouvert ? $('signal') : TRAJET.ouvert ? $('trajet') : null, ouvert = !!fen && !desktop();
+  const bas = Math.round(ouvert ? fen.offsetHeight + 10 : b + 16);          /* ce qui couvre le bas de la carte */
   const y = Math.max(h + 70, Math.min(H * 0.75, H - bas - (ouvert ? 56 : 96)));       /* hauteur de la flèche à l'écran */
   return { top: Math.max(0, Math.min(Math.round(2 * y - H + bas), H - bas - 40)), bottom: bas, left: 20, right: 20 };
 }
@@ -1451,10 +1455,11 @@ function cote(r, dest) {
 }
 function arrivee(p) {
   G.arrive = true;
+  const suite = G.finale; G.finale = null;   /* on allait vers un arrêt : la destination d'origine attend dans la fiche « Arrêt atteint » */
   const c = cote(G.route, G.dest);
-  parler('Vous êtes arrivé' + (c ? ', votre destination est sur votre ' + c : '') + '.');
+  parler(suite ? 'Vous êtes arrivé à l’arrêt' + (c ? ', sur votre ' + c : '') + '.' : 'Vous êtes arrivé' + (c ? ', votre destination est sur votre ' + c : '') + '.');
   quitterEcranGuidage();
-  vueArrivee(p, c);
+  suite ? vueArret(c, suite) : vueArrivee(p, c);
 }
 function vueArrivee(p, c) {
   const d = G.dest; if (!d) return vueAccueil();
@@ -1477,12 +1482,14 @@ function quitterEcranGuidage() {
   G.actif = false; G.pt = null;
   document.body.classList.remove('guidage');
   ['gHaut', 'gBas', 'gRecentrer', 'vit', 'ici', 'gVoies', 'gSignal', 'gAlerte'].forEach(id => { const e = $(id); if (e) e.hidden = true; });
-  fermerSignal();
+  fermerSignal(); fermerTrajet(); TRAJET.jeton++;
+  if (S.but === 'arret' && !$('recherche').hidden) fermerRecherche();
   libererEcran(); dessinerMoi();
 }
 G.arreter = function () {
   try { speechSynthesis.cancel(); } catch (e) { /* rien */ }
   quitterEcranGuidage();
+  if (G.finale) { G.dest = G.finale.dest; G.finale = null; }
   G.consigne = ''; S.consigne = '';
   if (G.marqueDest) G.marqueDest.remove();
   const d = G.dest; G.dest = null;
@@ -1517,6 +1524,128 @@ function auRetour() {
 document.addEventListener('visibilitychange', auRetour);
 window.addEventListener('pageshow', auRetour);
 window.addEventListener('focus', auRetour);
+
+/* ---------- votre trajet : ajouter un arrêt, partager son heure d'arrivée ----------
+   Toucher l'heure d'arrivée, en bas, ouvre « Votre trajet ».
+   Un arrêt : on y est guidé depuis l'endroit où l'on est ; la destination d'origine (avec le code du client) attend dans
+   G.finale, puis « Reprendre le trajet » repart vers elle. Un seul arrêt à la fois.
+   Partager : un message avec la destination et l'heure d'arrivée, remis à la feuille de partage du téléphone. Il est écrit
+   sur le téléphone, rien ne part chez Itina ; ni la position ni le code du client n'y figurent. */
+const TRAJET = { ouvert: false, fermeT: 0, jeton: 0 };
+const nomLieu = l => l.titre + (l.sous ? ', ' + l.sous : '');
+function majTrajet() {
+  const e = $('tjEta'), r = $('tjRest'); if (!e || !r) return;
+  e.textContent = $('gEta').textContent; r.textContent = $('gRest').textContent;
+}
+function ouvrirTrajet() {
+  const el = $('trajet'), corps = $('tjCorps');
+  if (!el || !corps || !G.actif || !G.dest) return;   /* page plus ancienne que ce script, ou pas de guidage */
+  fermerSignal();
+  const d = G.dest, f = G.finale;
+  const ligne = (cls, icone, titre, sous) => '<li class="tj-l"><span class="pastille ' + cls + '">' + ic(icone) + '</span><span class="tx"><b>' + esc(titre) + '</b><small>' + esc(sous || '') + '</small></span></li>';
+  corps.innerHTML = '<div class="tj-eta"><b id="tjEta"></b><small id="tjRest"></small></div>'
+    + '<ul class="liste">' + (f ? ligne('e-poi', 'plus', 'Arrêt : ' + d.titre, d.sous) + ligne('e-histo', 'pin', 'Puis : ' + f.dest.titre, f.dest.sous) : ligne('e-poi', 'pin', d.titre, d.sous)) + '</ul>'
+    + '<div class="actions"><button type="button" class="bt vert" id="tjArret">' + ic(f ? 'crayon' : 'plus') + (f ? 'Changer l’arrêt' : 'Ajouter un arrêt') + '</button>'
+    + (f ? '<button type="button" class="bt" id="tjSans">Retirer l’arrêt</button>' : '') + '</div>'
+    + '<div class="actions"><button type="button" class="bt" id="tjPartage">' + ic('partage') + 'Partager mon heure d’arrivée</button></div>';
+  on('tjArret', () => { fermerTrajet(); ouvrirRecherche('arret'); });
+  on('tjSans', () => { fermerTrajet(); if (G.finale) allerA(G.finale.dest, false); });
+  on('tjPartage', partagerArrivee);
+  el.hidden = false; TRAJET.ouvert = true; majTrajet();
+  clearTimeout(TRAJET.fermeT); TRAJET.fermeT = setTimeout(fermerTrajet, 20000);   /* en roulant : elle se referme seule */
+  if (moi) suivreCamera(moi);
+}
+function fermerTrajet() {
+  clearTimeout(TRAJET.fermeT);
+  if (!TRAJET.ouvert) return;
+  $('trajet').hidden = true; TRAJET.ouvert = false;
+  if (G.actif && moi) suivreCamera(moi);
+}
+function partagerArrivee() {
+  if (!G.actif || !G.route || !G.dest) return;
+  const h = heure(new Date(Date.now() + resteTemps(G.route, G.s) * 1000)), f = G.finale, cible = f ? f.dest : G.dest;
+  const texte = f ? 'Je suis en route vers ' + nomLieu(f.dest) + '. Je fais d’abord un arrêt : ' + nomLieu(G.dest) + ', où j’arrive vers ' + h + '.'
+    : 'Je suis en route vers ' + nomLieu(G.dest) + '. Arrivée prévue vers ' + h + '.';
+  const url = location.origin + location.pathname + '#@' + cible.lat.toFixed(6) + ',' + cible.lng.toFixed(6);
+  const secours = () => copier(texte + ' ' + url, 'Message copié : collez-le dans une conversation');
+  fermerTrajet();
+  if (typeof navigator.share !== 'function') { secours(); return; }
+  try { navigator.share({ title: 'Mon heure d’arrivée', text: texte, url }).catch(e => { if (!e || e.name !== 'AbortError') secours(); }); }
+  catch (e) { secours(); }
+}
+function ajouterArret(lieu) {
+  if (!G.actif) { vueAdresse(lieu); return; }
+  const fin = G.finale ? G.finale.dest : G.dest;
+  if (fin && dist(fin, lieu) < 30) { toast('C’est déjà votre destination.'); return; }
+  allerA(lieu, true);
+}
+/* changer de destination sans quitter le guidage. arret = true : vers un arrêt, la destination d'origine est gardée pour la
+   suite ; false : on retire l'arrêt et on repart vers elle. Un seul calcul à la fois, partagé avec le recalcul hors trajet
+   (G.recalcul) ; un résultat qui arrive après la fin du guidage est ignoré (TRAJET.jeton). */
+async function allerA(lieu, arret) {
+  if (!G.actif || !lieu || !okLatLng(+lieu.lat, +lieu.lng)) return;
+  const jeton = TRAJET.jeton, vivant = () => G.actif && jeton === TRAJET.jeton;
+  toast(arret ? 'Calcul de l’itinéraire vers l’arrêt…' : 'Calcul de l’itinéraire…', 12000);
+  for (let k = 0; k < 40 && G.recalcul && vivant(); k++) await new Promise(r => setTimeout(r, 250));
+  if (!vivant()) return;
+  if (G.recalcul) { toast('Un autre calcul est en cours : réessayez dans un instant.'); return; }
+  const p = G.pt ? { lat: G.pt[1], lng: G.pt[0] } : moi && Date.now() - moi.t < 120000 ? { lat: moi.lat, lng: moi.lng } : null;
+  if (!p) { toast('Position GPS inconnue pour l’instant : réessayez dans un instant.'); return; }
+  G.recalcul = true; G.dernierRecalcul = Date.now();
+  try {
+    const routes = await calculer(p, lieu, G.route.mode, null, true);
+    if (!vivant()) return;
+    if (arret) { if (!G.finale) G.finale = { dest: G.dest, consigne: G.consigne }; G.consigne = ''; }
+    else if (G.finale) { G.consigne = G.finale.consigne; G.finale = null; }
+    G.dest = lieu; G.depart = null;
+    G.route = routes[0]; G.i = 0; G.s = 0; G.hors = 0; G.annonces = new Map(); G.pt = null; G.tDernier = 0;
+    dessinerRoutes([G.route], 0); majAlertes();
+    if (G.marqueDest) G.marqueDest.setLngLat([lieu.lng, lieu.lat]);
+    $('gVoies').hidden = true; $('gVoies').dataset.s = '';
+    if (Date.now() - voiesDerniere > 15000) chargerVoies(G.route, 0); else { G.route.voies = []; G.route.voiesFin = 0; }   // sinon, un peu plus tard
+    G.suit = true; $('gRecentrer').hidden = true;
+    const m0 = G.route.mans[0];
+    parler((arret ? 'Arrêt ajouté. ' : 'Arrêt retiré. ') + (m0 && m0.type !== 'arrive' ? 'Dans ' + distanceVoix(m0.d0) + ', ' + minuscule(texteMan(m0, true)) + '.' : ''));
+    if (m0) G.annonces.set(m0, { loin: true, moyen: m0.d0 < 600, pres: false });
+    toast(arret ? 'Arrêt ajouté : ' + lieu.titre : 'Arrêt retiré. Direction : ' + lieu.titre, 4500);
+    if (moi) G.position(moi); else { majBandeau(0, m0 ? m0.d0 : G.route.long); majBas(0); }
+  } catch (e) { if (vivant()) toast(arret ? 'Itinéraire vers l’arrêt introuvable pour l’instant. Votre trajet continue.' : 'Calcul impossible pour l’instant. Réessayez.', 5000); }
+  finally { if (jeton === TRAJET.jeton) G.recalcul = false; }
+}
+/* arrivé à l'arrêt. « Reprendre le trajet » calcule l'itinéraire depuis l'endroit où l'on est jusqu'à la destination d'origine. */
+function vueArret(c, suite) {
+  const a = G.dest; if (!a) return vueAccueil();
+  const mode = G.route ? G.route.mode : REG.mode;
+  feuille('<div class="sur">' + ic('pin') + 'Arrêt' + fermerBt('fX') + '</div><h1>Arrêt atteint</h1><div class="l2">' + esc(nomLieu(a)) + '</div>'
+    + (c ? '<p class="info">Sur votre ' + c + '.</p>' : '')
+    + '<p class="info">Ensuite : ' + esc(nomLieu(suite.dest)) + '.</p>'
+    + '<div class="actions"><button type="button" class="bt vert" id="asGo">' + ic('gps') + 'Reprendre le trajet</button></div>'
+    + '<div class="actions"><button type="button" class="bt" id="asFin">Terminer ici</button></div>', 'arret');
+  const fin = () => { annulerCalcul(); G.consigne = ''; G.dest = null; if (G.marqueDest) G.marqueDest.remove(); viderRoutes(); vueAccueil(); };
+  on('fX', fin); on('asFin', fin);
+  on('asGo', async () => {
+    const b = $('asGo'); if (!b || b.disabled) return;
+    b.disabled = true; b.textContent = 'Calcul de l’itinéraire…';
+    annulerCalcul(); const ctl = S.calcul = new AbortController();
+    const quitte = () => ctl.signal.aborted || S.vue !== 'arret';
+    let d0;
+    try { const q = await maPosition(8000); d0 = { lat: q.lat, lng: q.lng }; } catch (e) { d0 = { lat: a.lat, lng: a.lng }; }
+    try {
+      if (quitte()) return;
+      const routes = await calculer(d0, suite.dest, mode, ctl.signal, true);
+      if (quitte()) return;
+      S.calcul = null;
+      G.demarrer(routes[0], suite.dest, suite.consigne, null);
+    } catch (e) {
+      if (quitte()) return;
+      S.calcul = null;
+      const b2 = $('asGo'); if (b2) { b2.disabled = false; b2.innerHTML = ic('gps') + 'Reprendre le trajet'; }
+      toast('Le service d’itinéraire ne répond pas pour l’instant. Réessayez.', 5000);
+    }
+  });
+  map.easeTo({ center: [a.lng, a.lat], zoom: 18, pitch: 0, bearing: 0, padding: ZERO, offset: decalage(), duration: 800 });
+}
+on('gTrajet', ouvrirTrajet); on('tjFermer', fermerTrajet);
 
 /* ---------- signalements : ce que les conducteurs voient sur la route, comme sur Waze ----------
    Le bouton triangle (pendant le guidage, et sur la carte) ouvre « Que voyez-vous ? ». Un signalement est gardé sur ce
@@ -1594,7 +1723,7 @@ function ficheSignal(id) {
 /* la fenêtre « Que voyez-vous ? » : l'endroit est celui où l'on était en touchant le bouton (on roule pendant qu'on choisit) */
 function ouvrirSignal() {
   if (!$('signal') || !$('sgGrille') || !$('sgTexte')) return;   /* page plus ancienne que ce script, encore en mémoire du navigateur */
-  menuFond(false);
+  menuFond(false); fermerTrajet();
   const frais = !!moi && Date.now() - moi.t < 120000;
   SIGNAL.pos = G.actif && G.pt ? { lat: G.pt[1], lng: G.pt[0] } : frais ? { lat: moi.lat, lng: moi.lng } : null;
   if (G.actif && !SIGNAL.pos) { toast('Position GPS inconnue pour l’instant : réessayez dans un instant.'); return; }
@@ -1764,7 +1893,7 @@ function rendreParam() {
     + '<ul><li>Adresses : <a href="https://adresse.data.gouv.fr" target="_blank" rel="noopener">Base Adresse Nationale</a>, par le service de géocodage de la Géoplateforme (IGN), licence ouverte Etalab.</li>'
     + '<li>Itinéraires : calcul d’itinéraire de la Géoplateforme (IGN, BD TOPO). En secours, pour la voiture : serveur de démonstration <a href="https://project-osrm.org" target="_blank" rel="noopener">OSRM</a> (données OpenStreetMap). Voies à prendre : même serveur, qui reçoit des points du trajet, jamais le départ ni l’arrivée.</li>'
     + '<li>Cartes : ' + ATTR_OFM + ' ; Plan IGN et photographies aériennes © IGN.</li></ul>'
-    + '<p><b style="color:var(--fg)">Vos données.</b> Vos recherches, positions et trajets partent vers ces services pour être calculés. Rien n’est envoyé à Itina, sauf vos signalements de la route : le type et l’endroit de l’événement, sans nom, sans compte et sans identifiant du téléphone, pour que les autres conducteurs les voient. Vos accès, adresses enregistrées et récents restent sur ce téléphone. Aucun code d’accès ni numéro de téléphone n’est enregistré.</p>'
+    + '<p><b style="color:var(--fg)">Vos données.</b> Vos recherches, positions et trajets partent vers ces services pour être calculés. Rien n’est envoyé à Itina, sauf vos signalements de la route : le type et l’endroit de l’événement, sans nom, sans compte et sans identifiant du téléphone, pour que les autres conducteurs les voient. Vos accès, adresses enregistrées et récents restent sur ce téléphone. Aucun code d’accès ni numéro de téléphone n’est enregistré. « Partager mon heure d’arrivée » écrit un message sur ce téléphone (la destination et l’heure d’arrivée, jamais votre position ni le code du client) et le remet à l’application que vous choisissez.</p>'
     + '<p><a href="../index.html">Itina Geo · Guinée</a></p></div>';
   const segs = (id, f) => $(id).querySelectorAll('button').forEach(b => { b.onclick = () => { f(b.dataset.v); rendreParam(); }; });
   segs('sMode', v => { REG.mode = v; S.mode = null; sauverReg(); });
@@ -1801,6 +1930,7 @@ document.addEventListener('keydown', e => {
   if (e.key !== 'Escape') return;
   if (!$('modal').hidden) $('modal').hidden = true;
   else if (SIGNAL.ouvert) fermerSignal();
+  else if (TRAJET.ouvert) fermerTrajet();
   else if (!$('recherche').hidden) fermerRecherche();
   else if (!$('pAcces').hidden) $('pAcces').hidden = true;
   else if (!$('param').hidden) $('param').hidden = true;

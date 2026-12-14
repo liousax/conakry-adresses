@@ -231,8 +231,10 @@ details.etapes li span:last-child{color:var(--muted);white-space:nowrap;font-var
 .g-puis{pointer-events:auto;justify-self:start;display:inline-flex;align-items:center;gap:8px;padding:7px 12px;border-radius:14px;background:#08502e;color:#fff;font:700 14px var(--font);box-shadow:var(--ombre)}
 .g-puis svg{width:20px;height:20px;fill:none;stroke:#fff;stroke-width:2.4;stroke-linecap:round;stroke-linejoin:round}
 .g-bas{position:fixed;z-index:40;left:0;right:0;bottom:0;display:flex;align-items:center;gap:10px;padding:12px max(14px,env(safe-area-inset-right,0px)) calc(12px + env(safe-area-inset-bottom,0px)) max(14px,env(safe-area-inset-left,0px));background:var(--panel);color:var(--fg);border-radius:24px 24px 0 0;box-shadow:0 -6px 28px rgba(0,0,0,.22)}
-.g-eta{flex:1}
-.g-eta b{display:block;font:800 26px/1.1 var(--font);font-variant-numeric:tabular-nums}
+.g-eta{flex:1;min-width:0;border:0;background:none;color:inherit;font:inherit;text-align:left;padding:2px 0;cursor:pointer;-webkit-tap-highlight-color:transparent}
+.g-eta b{display:flex;align-items:center;gap:6px;font:800 26px/1.1 var(--font);font-variant-numeric:tabular-nums}
+.g-eta b .ic{width:20px;height:20px;color:var(--muted);stroke-width:2.6}
+.cache{position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%);white-space:nowrap}
 .g-eta small{display:block;color:var(--muted);font-weight:650;font-size:14px;font-variant-numeric:tabular-nums}
 .g-bt{flex:none;width:52px;height:52px;border:0;border-radius:16px;background:var(--panel2);color:var(--fg);display:grid;place-items:center;cursor:pointer}
 .g-bt.fin{width:auto;padding:0 18px;background:color-mix(in srgb,var(--rouge) 16%,transparent);color:var(--rouge);font:750 16px var(--font)}
@@ -269,6 +271,17 @@ details.etapes li span:last-child{color:var(--muted);white-space:nowrap;font-var
 .g-alerte{pointer-events:auto;justify-self:start;display:inline-flex;align-items:center;gap:8px;padding:5px 14px 5px 5px;border:0;border-radius:999px;background:#0b0f14;color:#fff;font:750 15px var(--font);box-shadow:var(--ombre);cursor:pointer}
 .g-alerte .sg-r{width:32px;height:32px}
 .g-alerte .sg-r svg{width:18px;height:18px}
+/* « Votre trajet » : heure d'arrivée, destination, ajouter un arrêt, partager */
+.tj-eta{display:flex;align-items:baseline;gap:10px;margin:8px 6px 2px;font-variant-numeric:tabular-nums}
+.tj-eta b{font:800 30px/1.1 var(--font)}
+.tj-eta small{color:var(--muted);font-weight:650;font-size:15px}
+#tjCorps .liste{margin:4px 6px 0}
+.tj-l{display:flex;align-items:center;gap:14px;padding:8px 0}
+.tj-l .tx{flex:1;min-width:0}
+.tj-l b{display:block;font-size:16px;font-weight:700;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.tj-l small{display:block;font-size:13.5px;color:var(--muted);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+#tjCorps .actions{margin:10px 6px 0}
+#tjCorps .bt{min-height:54px;font-size:16px}
 @media (min-width:900px){.signal{left:12px;right:auto;bottom:12px;width:410px;border-radius:24px}}
 /* flèche de position pendant le guidage : rouge, bordée de blanc */
 :root{--fleche:#e0262b}:root[data-theme="dark"]{--fleche:#ff4b50}
@@ -340,7 +353,7 @@ body.guidage .maplibregl-ctrl-bottom-right,body.guidage .maplibregl-ctrl-bottom-
 <button type="button" class="g-recentrer" id="gRecentrer" hidden><svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 2 4.5 20.3l.7.7L12 18l6.8 3 .7-.7z"/></svg>Recentrer</button>
 <button type="button" class="g-signal" id="gSignal" hidden aria-label="Signaler un événement sur la route" aria-haspopup="dialog"><svg class="tri" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3.4 21.5 20h-19z" fill="#f5b301" stroke="#111" stroke-width="1.3" stroke-linejoin="round"/><path d="M12 10.2v5.6M9.2 13h5.6" fill="none" stroke="#111" stroke-width="1.9" stroke-linecap="round"/></svg></button>
 <div class="g-bas" id="gBas" hidden>
-  <div class="g-eta"><b id="gEta">--:--</b><small id="gRest"></small></div>
+  <button type="button" class="g-eta" id="gTrajet" aria-haspopup="dialog"><b><span id="gEta">--:--</span><svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><path d="m6 15 6-6 6 6"/></svg></b><small id="gRest"></small><span class="cache">Options du trajet</span></button>
   <button type="button" class="g-bt" id="gVoix" aria-label="Voix" aria-pressed="true"><svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><path d="M4 9v6h4l5 4V5L8 9z"/><path d="M16.5 8.5a5 5 0 0 1 0 7M19 6a8.5 8.5 0 0 1 0 12"/></svg></button>
   <button type="button" class="g-bt" id="gEtapes" aria-label="Étapes"><svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><path d="M9 6h11M9 12h11M9 18h11M4 6h.01M4 12h.01M4 18h.01"/></svg></button>
   <button type="button" class="g-bt fin" id="gFin">Fin</button>
@@ -350,6 +363,10 @@ body.guidage .maplibregl-ctrl-bottom-right,body.guidage .maplibregl-ctrl-bottom-
   <div class="sg-tete"><h2 id="sgT">Que voyez-vous ?</h2><button type="button" class="rbt" id="sgFermer" aria-label="Fermer"><svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><path d="M6 6l12 12M18 6 6 18"/></svg></button></div>
   <div class="sg-grille" id="sgGrille"></div>
   <p class="sg-texte" id="sgTexte"></p>
+</section>
+<section class="signal" id="trajet" hidden role="dialog" aria-labelledby="tjT">
+  <div class="sg-tete"><h2 id="tjT">Votre trajet</h2><button type="button" class="rbt" id="tjFermer" aria-label="Fermer"><svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><path d="M6 6l12 12M18 6 6 18"/></svg></button></div>
+  <div id="tjCorps"></div>
 </section>
 <div class="pick" id="pick" hidden><span id="pickTxt">Touchez la carte</span><button class="bt" type="button" id="pickNo">Annuler</button></div>
 <div class="modal" id="modal" hidden role="dialog" aria-modal="true" aria-labelledby="mTitre"><div class="m-boite"><h2 id="mTitre"></h2><p id="mTexte"></p><div class="actions" id="mActions"></div></div></div>
